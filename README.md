@@ -4,7 +4,7 @@ Use the host's NVIDIA Broadcast camera inside a VMware Workstation Windows 11 VM
 
 NVIDIA Broadcast needs an NVIDIA GPU, which a VMware guest doesn't have, and VMware Workstation only passes USB cameras through to guests. Camera Tunnel carries the processed picture across: apps in the VM see an ordinary webcam named **NVIDIA Broadcast (Host)**.
 
-**Status:** working with the Windows Camera app in the VM. Teams and Google Meet failed at first because the host refused the smaller sizes they ask for; that is fixed on the host and not yet confirmed in those apps. See [docs/PLAN.md](docs/PLAN.md) for the design and current state.
+**Status:** working. Tested in the VM with the Windows Camera app, Microsoft Teams and Google Meet. See [docs/PLAN.md](docs/PLAN.md) for the design and current state.
 
 ## How it works
 

@@ -30,7 +30,7 @@ Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status secti
 | `tools/source-test/` | Harness that loads the guest DLL directly and reads it with a Source Reader | works on the host (placeholder path only) |
 | `host/` | `cameratunnel-host.exe`: `capture` (DirectShow), `convert` (scale to the requested size, BGRX to NV12), `server` (VMCI listener), `main` (options, self-test, install) | works with the VM; self-test passes at all five sizes |
 | `guest/ids.h` | Camera class ID and name, shared by the DLL and setup | written |
-| `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app; Teams and Meet not yet confirmed after the host-side size fix |
+| `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app, Teams and Google Meet |
 | `guest/setup/` | `cameratunnel-guest-setup.exe` (`install` / `uninstall`) | works |
 | `scripts/` | `install-guest.cmd`, `uninstall-guest.cmd` (run as admin in the VM) | install works; uninstall not yet run |
 

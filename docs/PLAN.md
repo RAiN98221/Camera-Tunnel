@@ -135,9 +135,9 @@ Last updated 2026-12-16.
 - **Step 2, transport spike: passed (2026-12-16).** Run in the VM: 5,422 MB/s as the logged-in user and 5,686 MB/s as LOCAL SERVICE (93 MB/s needed). Both accounts connect to the host over VMCI, so the guest DLL talks to the host directly and no shared-memory helper is needed. The host cannot connect to its own VMCI listener (WSA error 10022), so nothing end to end can be tested on the host alone.
 - **Step 3, host program: works with the VM; size bug fixed 2026-12-16.** Self-test passes at all five advertised sizes (see the finding below).
 - **Step 4, guest camera: installed in the VM and working.** The user ran `install-guest.cmd` on 2026-12-16.
-- **Step 5, end-to-end test: Windows Camera app works; Teams and Google Meet failed, fix installed, retest by the user pending.** The Camera app asks for 1920x1080 and `host.log` shows two good sessions (6,215 of 6,220 and 193 of 194 captured frames sent). Teams and Meet did not work (user report, 2026-12-16; what they showed was not said). The cause was on the host and is fixed there; whether the two apps now work is not yet known.
+- **Step 5, end-to-end test: camera works in the Windows Camera app, Teams and Google Meet (user report, 2026-12-16).** After the host-side size fix, `host.log` shows a 640x360 session (496 of 497 captured frames sent in 19 s) and a 1280x720 session (733 of 734 in 31 s), both scaled from the camera's 1920x1080, with no refusals. The remaining checks in "Resume here" are still open.
 - **Step 6, autostart: installed, logon start not yet observed.** `cameratunnel-host.exe --install` copied the program to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, added the per-user Run entry "Camera Tunnel Host" and started it. This replaces the scheduled task in the original plan.
-- **Step 7, README: written.** It says Teams and Meet are not confirmed yet; update it once they work.
+- **Step 7, README: written** and updated for Teams and Meet.
 
 ### Finding: NVIDIA Broadcast ignores the requested size (fixed on the host)
 
@@ -175,9 +175,13 @@ The fixed program was installed with `--install` at 10:29 on 2026-12-16 and is l
 
 ### Resume here
 
-1. Ask the user to retry Teams and Google Meet in the VM (nothing to reinstall there; reopening the camera in the app is enough) and to say exactly what they see. `host.log` should then show `camera opened; streaming 1280x720 at 30 fps to the VM, scaled from the camera's 1920x1080`.
-2. If an app still fails although the host log shows it streaming, read `C:\ProgramData\CameraTunnel\guest.log` from the VM. The next suspects are on the guest side: adding a YUY2 type alongside NV12, and the apps' handling of the camera service path. VCamSample's README reports that Teams shows a preview while remote participants see nothing, cause unknown, so check the remote side in Teams specifically.
-3. Still unchecked: remote participants seeing the video, the placeholder when the host program is stopped and recovery when it restarts, the camera surviving a VM reboot, the host program starting at logon.
-4. Everything after the first commit (host program, guest camera, scripts, README, this file) is uncommitted.
+The camera works in the Camera app, Teams and Google Meet. What is left is verification, not building:
+
+1. Remote participants: confirm from a second device that others in a Teams call and a Meet call see the video. VCamSample's README reports Teams showing a preview while remote participants see nothing, cause unknown. The user has only reported that the camera works, not what the other side sees.
+2. Failure handling: with the host program stopped (`cameratunnel-host.exe --stop`), the VM camera should show the dark placeholder instead of hanging, and the picture should return within a second or two of starting it again, without restarting the app.
+3. Persistence: the camera is still listed after a VM reboot; the host program is running after a host logoff and logon (Run entry "Camera Tunnel Host").
+4. `uninstall-guest.cmd` has never been run.
+5. Open question, low priority: the camera delivers 24 to 27 fps against 30 requested at every size, including unscaled. Cause not established.
+6. One `VM disconnected before the stream started` line appeared at 10:31:30 on 2026-12-16, a second before a good session. It looks like the app opening and closing the camera while probing; not investigated.
 
 Not built and not planned for now: the Ubuntu VM receiver, a microphone, Teams and Zoom testing.
