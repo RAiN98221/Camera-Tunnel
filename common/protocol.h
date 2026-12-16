@@ -55,7 +55,7 @@ struct Format {
 
 // host -> guest, before every frame. payloadBytes of NV12 follow: the Y
 // plane (width x height), then the interleaved UV plane (width x height/2),
-// both top-down with no row padding.
+// both top-down with no row padding. Colour is BT.601, limited range.
 struct FrameHeader {
     uint32_t magic;         // kMagic
     uint32_t payloadBytes;  // Nv12Bytes(width, height)

@@ -8,6 +8,7 @@ setlocal
 net session >nul 2>&1
 if errorlevel 1 (
     echo Run this from an administrator Command Prompt.
+    pause
     exit /b 1
 )
 
@@ -16,6 +17,7 @@ if not exist "%DEST%" mkdir "%DEST%"
 copy /y "%~dp0vmci-spike.exe" "%DEST%\" >nul
 if errorlevel 1 (
     echo Could not copy vmci-spike.exe to %DEST%.
+    pause
     exit /b 1
 )
 rem LOCAL SERVICE (S-1-5-19) needs to write its log here.
@@ -31,6 +33,7 @@ echo === Run 2: as LOCAL SERVICE ===
 schtasks /create /tn "CameraTunnelSpike" /tr "\"%DEST%\vmci-spike.exe\" guest \"%DEST%\spike-service.log\"" /sc once /st 00:00 /ru "NT AUTHORITY\LOCALSERVICE" /f >nul 2>&1
 if errorlevel 1 (
     echo Could not create the scheduled task.
+    pause
     exit /b 1
 )
 schtasks /run /tn "CameraTunnelSpike" >nul
@@ -44,3 +47,4 @@ if exist "%DEST%\spike-service.log" (
 
 echo.
 echo Done. Copy everything above back to Claude.
+pause

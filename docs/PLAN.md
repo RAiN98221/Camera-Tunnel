@@ -91,12 +91,12 @@ Follows the interface set VCamSample uses and Microsoft's Frame Server rules:
    - Empty source folders are not created; each appears when its first file is written.
 
 1. **Toolchain.** Install the current Visual Studio Build Tools (2026, winget id `Microsoft.VisualStudio.BuildTools`) with the C++ workload (MSVC, Windows 11 SDK, CMake) via winget. Needs one UAC approval; about 6-8 GB on C: (36 GB free).
-2. **Transport spike (go/no-go).** Build `tools/vmci-spike`: host listener + guest client pushing fake 1080p frames. Copy the guest exe to `F:\camera-tunnel\` (shared folder F in the VM). User runs it in the VM twice:
+2. **Transport spike (go/no-go).** Build `tools/vmci-spike`: host listener + guest client pushing fake 1080p frames. Copy the guest exe to `E:\Projects\Camera Tunnel\` on the host. User runs it in the VM twice:
    - as a normal user: proves host↔guest VMCI works and measures MB/s;
    - as LOCAL SERVICE via a one-off scheduled task: proves the camera service's account can open VMCI sockets.
    If LOCAL SERVICE is refused, switch the guest design to a small user-session helper that receives frames and exposes them to the DLL through a named shared-memory section. Everything else stays the same.
 3. **Host program.** Build `cameratunnel-host.exe`; verify alone with a `--selftest` that captures 3 seconds and reports fps and writes one frame as a BMP.
-4. **Guest media source + setup.** Build, copy to `F:\camera-tunnel\`, user runs `install-guest.cmd` as admin in the VM.
+4. **Guest media source + setup.** Build, copy to `E:\Projects\Camera Tunnel\`, user copies the folder into the VM and runs `install-guest.cmd` as admin in the VM.
 5. **End-to-end test** (see Verification).
 6. **Autostart.** `cameratunnel-host.exe --install-task`; reboot-free check by logging the task's first run.
 7. **README** with build, install, uninstall and troubleshooting notes.
@@ -128,23 +128,56 @@ Not in scope: the Ubuntu VM (later, with v4l2loopback), microphone, Teams/Zoom t
 
 ## Status
 
-Last updated 2026-12-15 (end of first working session).
+Last updated 2026-12-16.
 
-- **Step 0, project init: done.** Git repo initialised; nothing committed yet.
+- **Step 0, project init: done.** Git repo initialised; first commit made 2026-12-15.
 - **Step 1, toolchain: done.** Visual Studio Build Tools 2026 (18.13.1, MSVC 14.52, Windows SDK 10.0.26100, CMake 4.3.1). winget printed "Restart your PC to finish installation", but the install reports complete with no reboot required, and the first build worked without a restart.
-- **Step 2, transport spike: half done.** `vmci-spike.exe` builds with no warnings and imports only system DLLs. The host side was run and listens on VMCI port 47000 (address family 28, host CID 2). The guest side has NOT been run in the VM, so the go/no-go questions (throughput, and whether LOCAL SERVICE can open a VMCI socket) are still open.
-- **Steps 3-7: not started.** No host program or guest camera code exists yet.
+- **Step 2, transport spike: passed (2026-12-16).** Run in the VM: 5,422 MB/s as the logged-in user and 5,686 MB/s as LOCAL SERVICE (93 MB/s needed). Both accounts connect to the host over VMCI, so the guest DLL talks to the host directly and no shared-memory helper is needed. The host cannot connect to its own VMCI listener (WSA error 10022), so nothing end to end can be tested on the host alone.
+- **Step 3, host program: works with the VM; size bug fixed 2026-12-16.** Self-test passes at all five advertised sizes (see the finding below).
+- **Step 4, guest camera: installed in the VM and working.** The user ran `install-guest.cmd` on 2026-12-16.
+- **Step 5, end-to-end test: Windows Camera app works; Teams and Google Meet failed, fix installed, retest by the user pending.** The Camera app asks for 1920x1080 and `host.log` shows two good sessions (6,215 of 6,220 and 193 of 194 captured frames sent). Teams and Meet did not work (user report, 2026-12-16; what they showed was not said). The cause was on the host and is fixed there; whether the two apps now work is not yet known.
+- **Step 6, autostart: installed, logon start not yet observed.** `cameratunnel-host.exe --install` copied the program to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, added the per-user Run entry "Camera Tunnel Host" and started it. This replaces the scheduled task in the original plan.
+- **Step 7, README: written.** It says Teams and Meet are not confirmed yet; update it once they work.
+
+### Finding: NVIDIA Broadcast ignores the requested size (fixed on the host)
+
+Evidence for the failure, from `%LOCALAPPDATA%\CameraTunnel\host.log` between 10:17 and 10:20 on 2026-12-16, while the user tried Teams and Meet:
+
+- 43 requests for 1280x720 and 24 for 640x360, each refused about 1.5 s apart (the guest's retry). Not one non-1080p request succeeded; every 1920x1080 request did.
+- So the apps found the camera, the camera service loaded the DLL, and the DLL reached the host. The host refused the stream, and the apps got the grey placeholder at best.
+
+Cause, confirmed two ways on 2026-12-16:
+
+- ffmpeg, opening `Camera (NVIDIA Broadcast)` with `-video_size` 1280x720, 640x360 and 960x540, received 1920x1080 every time. NVIDIA's own log lines say `Querying stream output successful. Params: 1920x1080@30/1` and `image scaler initialized successfully. dst: 1920x1080`.
+- Our capture code now logs `asked the camera for 1280x720 (accepted); it delivers 1920x1080`.
+
+The camera lists every size from 640x360 to 3840x2160 and `IAMStreamConfig::SetFormat` returns success, but it always delivers the output resolution set in the NVIDIA Broadcast app. The old `Capture::Start` required the connected size to equal the requested one and gave up otherwise. The self-test only ever tried 1920x1080, so nothing exercised other sizes before the user did.
+
+Fix (host only, no guest change):
+
+- `host/capture.cpp`: the requested size is only a preference. Any 32-bit RGB size that connects is accepted; `Capture::width()` / `height()` report it.
+- `host/convert.h/.cpp`: new `FrameScaler` turns the camera's size into the requested size before the NV12 conversion. Shrinking averages the covered source pixels; enlarging interpolates; a different aspect ratio (640x480) is centre-cropped, never stretched.
+- `host/main.cpp`: `--selftest WxH` produces any size and saves `selftest-WxH.bmp`, converted back from NV12 so it shows what the VM receives. `--install` now retries the copy, because the copy that just stopped keeps its file locked for a moment (the first install attempt failed with error 32 and left the program stopped until rerun).
+
+Self-test results with the camera delivering 1920x1080 (time is scale plus convert per frame; frames looked at and correct, upright, natural colours, 640x480 cropped not stretched):
+
+| Output | Time per frame | Delivered rate |
+|---|---|---|
+| 1920x1080 | 4.76 ms | 26.1 fps |
+| 1280x720 | 6.98 ms | 24.8 fps |
+| 960x540 | 4.72 ms | 26.3 fps |
+| 640x480 | 3.74 ms | 27.0 fps |
+| 640x360 | 3.53 ms | 27.0 fps |
+
+The delivered rate is 25 to 27 fps against 30 requested at every size, including the unscaled one, so it is not caused by the scaling. Cause not established (probably the physical camera's rate).
+
+The fixed program was installed with `--install` at 10:29 on 2026-12-16 and is listening.
 
 ### Resume here
 
-1. On the host, start the listener: `build\bin\Release\vmci-spike.exe host 5` (rebuild first if the Build Tools were updated).
-2. The user starts the Windows VM, opens Command Prompt as administrator and runs `"\\vmware-host\Shared Folders\F\camera-tunnel\run-spike-guest.cmd"`, then pastes the output back. The exe and the script are already in `F:\camera-tunnel\` on the host. The share path is assumed from the VM config and has not been tried.
-3. Read the two `RESULT:` lines. Need at least 93 MB/s and a successful connect as LOCAL SERVICE. If LOCAL SERVICE fails, switch the guest design to the shared-memory helper (see Risks).
-4. Then step 3, the host program. Decisions already made for it, not yet coded:
-   - DirectShow graph: camera, SampleGrabber set to RGB32, Null Renderer; the SampleGrabber interfaces must be declared by hand because `qedit.h` is not in the Windows SDK.
-   - BGRA to NV12 uses BT.601 limited range; the guest media type must declare the same.
-   - One client at a time; a new connection replaces the old one.
-   - If the camera cannot be opened, the host replies with an error and closes; the guest's once-a-second reconnect is the retry.
-   - Autostart method (scheduled task or a per-user Run key) is to be settled in step 6.
+1. Ask the user to retry Teams and Google Meet in the VM (nothing to reinstall there; reopening the camera in the app is enough) and to say exactly what they see. `host.log` should then show `camera opened; streaming 1280x720 at 30 fps to the VM, scaled from the camera's 1920x1080`.
+2. If an app still fails although the host log shows it streaming, read `C:\ProgramData\CameraTunnel\guest.log` from the VM. The next suspects are on the guest side: adding a YUY2 type alongside NV12, and the apps' handling of the camera service path. VCamSample's README reports that Teams shows a preview while remote participants see nothing, cause unknown, so check the remote side in Teams specifically.
+3. Still unchecked: remote participants seeing the video, the placeholder when the host program is stopped and recovery when it restarts, the camera surviving a VM reboot, the host program starting at logon.
+4. Everything after the first commit (host program, guest camera, scripts, README, this file) is uncommitted.
 
-Estimate for the remaining work: 3-5 hours. Step 4 (guest camera) is about half of it. Add 1-2 hours if the shared-memory fallback is needed.
+Not built and not planned for now: the Ubuntu VM receiver, a microphone, Teams and Zoom testing.

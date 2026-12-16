@@ -23,12 +23,15 @@ Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status secti
 | Path | Purpose | State |
 |---|---|---|
 | `common/protocol.h` | Wire format shared by both sides | written |
-| `common/vmci_socket.h/.cpp` | Wrapper over Winsock and `vmci_sockets.h` | builds; listen works on the host |
-| `tools/vmci-spike/` | Throwaway transport test; guest side run by `scripts/run-spike-guest.cmd` | builds; not yet run in the VM |
-| `host/` | `cameratunnel-host.exe` | step 3 |
-| `guest/camera/` | `cameratunnel-guest.dll` | step 4 |
-| `guest/setup/` | `cameratunnel-guest-setup.exe` | step 4 |
-| `scripts/` | `install-guest.cmd`, `uninstall-guest.cmd` (run as admin in the VM) | step 4 |
+| `common/vmci_socket.h/.cpp` | Wrapper over Winsock and `vmci_sockets.h` | works host to VM |
+| `common/log.h/.cpp` | File logger used by both sides | works |
+| `tools/vmci-spike/` | Throwaway transport test; guest side run by `scripts/run-spike-guest.cmd` | done: passed in the VM |
+| `tools/source-test/` | Harness that loads the guest DLL directly and reads it with a Source Reader | works on the host (placeholder path only) |
+| `host/` | `cameratunnel-host.exe`: `capture` (DirectShow), `convert` (scale to the requested size, BGRX to NV12), `server` (VMCI listener), `main` (options, self-test, install) | works with the VM; self-test passes at all five sizes |
+| `guest/ids.h` | Camera class ID and name, shared by the DLL and setup | written |
+| `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app; Teams and Meet not yet confirmed after the host-side size fix |
+| `guest/setup/` | `cameratunnel-guest-setup.exe` (`install` / `uninstall`) | works |
+| `scripts/` | `install-guest.cmd`, `uninstall-guest.cmd` (run as admin in the VM) | install works; uninstall not yet run |
 
 New targets are added to the top-level [CMakeLists.txt](CMakeLists.txt) with `add_subdirectory` and link `cameratunnel-common`.
 
@@ -62,6 +65,9 @@ The DLL is loaded by the Windows camera service (Frame Server, running as LOCAL 
 - Interfaces: source `IMFMediaSourceEx`, `IMFGetService`, `IKsControl`, `IMFSampleAllocatorControl`; stream `IMFMediaStream2`, `IKsControl`; activator `IMFActivate`.
 - Stream attributes: `MF_DEVICESTREAM_STREAM_CATEGORY = PINNAME_VIDEO_CAPTURE`, `MF_DEVICESTREAM_STREAM_ID = 0`, `MF_DEVICESTREAM_FRAMESERVER_SHARED = 1`.
 - Samples come from Media Foundation allocators and carry `MFGetSystemTime` timestamps.
+- Attributes live in separate `IMFAttributes` stores returned by `GetSourceAttributes` / `GetStreamAttributes`; the source and stream objects do not implement `IMFAttributes` themselves. The stream attributes are also set on the stream descriptor.
+- `SetD3DManager` is accepted and ignored on purpose, so samples stay in system memory.
+- Do not call `DisableThreadLibraryCalls`: the DLL links the static CRT, which needs thread notifications.
 - No heavy work before `Start`. `Pause` returns `MF_E_INVALID_STATE_TRANSITION`.
 - Never block the camera service: if the host is unreachable, deliver a dark placeholder frame at 30 fps and retry the connection every second.
 - A DLL in use by the camera service is locked. Run `uninstall-guest.cmd` (or stop the `FrameServer` service) before replacing it.
@@ -70,14 +76,18 @@ The DLL is loaded by the Windows camera service (Frame Server, running as LOCAL 
 
 Nothing can be tested end to end from the host alone. The guest half runs inside the VM, which Claude cannot operate.
 
-- Hand files to the VM by copying them to `F:\camera-tunnel\` on the host. Drive F is shared folder F in the VM.
+- Hand files to the VM by putting them in `E:\Projects\Camera Tunnel\` on the host (the user chose this folder on 2026-12-16; do not use `F:\camera-tunnel\` any more). Drive E is shared folder E in the VM, but the user copies the folder into the VM by hand, so tell them when its contents change.
 - The user runs anything inside the VM and reports the output. Give exact commands, and say when admin is needed.
-- Host side alone: `cameratunnel-host.exe --console --selftest` (step 3).
+- Guest DLL on the host: `build\bin\Release\source-test.exe [seconds] [typeIndex] [--allocator]`. The host cannot reach its own VMCI listener, so this only exercises the placeholder path.
+- The guest DLL logs to `C:\ProgramData\CameraTunnel\guest.log` in the VM; ask the user for it when something fails there.
+- Host side alone: `cameratunnel-host.exe --selftest [WxH]` captures for 3 s, logs the camera's size, fps and time per frame, and saves `%LOCALAPPDATA%\CameraTunnel\selftest-WxH.bmp` (converted back from NV12, so it shows what the VM receives). Default size 1920x1080. After changing capture or conversion code, run it at every size the guest advertises, not just the default: apps in the VM ask for 1280x720 and 640x360. The log is `%LOCALAPPDATA%\CameraTunnel\host.log`.
+- The host program is installed for the user at `%LOCALAPPDATA%\Programs\Camera Tunnel\cameratunnel-host.exe` and starts at logon through the HKCU Run entry "Camera Tunnel Host". After changing host code, rebuild and run `build\bin\Release\cameratunnel-host.exe --install`: it stops the running copy, replaces it and restarts it. `--uninstall` undoes it.
+- A host exe running from the build folder is locked and cannot be relinked: stop it first (`cameratunnel-host.exe --stop`).
 
 ## This machine
 
 - Host: Windows 11 Pro, RTX 3060, NVIDIA Broadcast 2.3.0, VMware Workstation 26.0.1.
-- DirectShow camera name: `Camera (NVIDIA Broadcast)`. It offers RGB32 and RGB24 only, 640x360 up to 3840x2160, up to 60 fps.
+- DirectShow camera name: `Camera (NVIDIA Broadcast)`. It lists RGB32 and RGB24 only, 640x360 up to 3840x2160, up to 60 fps, and accepts `SetFormat` for any of them, but always delivers the output resolution set in the Broadcast app (1920x1080 at 30 fps here). Never assume the requested size is the delivered size; the host scales (`FrameScaler` in `host/convert`).
 - Physical camera: HIK 2K Camera (USB `2bdf:0281`). It must stay connected to the host, not the VM, or Broadcast has no input.
 - VMCI header: `C:\Program Files\Common Files\VMware\Drivers\vmci\sockets\include\vmci_sockets.h`. Referenced from there (`VMCI_SDK_INCLUDE` in CMake), not copied into the repo.
 - Target VM: one VMware Workstation guest (its `.vmx` path is specific to this machine and deliberately kept out of this repo). Windows 11, 4 vCPUs, 8 GB, VMCI enabled, guest `vsock` and `vmci` drivers loaded. Do not edit the `.vmx` while the VM is running.

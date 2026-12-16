@@ -31,8 +31,8 @@ if(NOT EXISTS "${VMCI_SDK_INCLUDE}/vmci_sockets.h")
     message(WARNING "vmci_sockets.h not found in ${VMCI_SDK_INCLUDE}; set VMCI_SDK_INCLUDE.")
 endif()
 
-# Shared code: the wire format and the VMCI socket wrapper.
-add_library(cameratunnel-common STATIC common/vmci_socket.cpp)
+# Shared code: the wire format, the VMCI socket wrapper and the logger.
+add_library(cameratunnel-common STATIC common/vmci_socket.cpp common/log.cpp)
 target_include_directories(cameratunnel-common
     PUBLIC "${CMAKE_SOURCE_DIR}"
     PRIVATE "${VMCI_SDK_INCLUDE}")
@@ -40,7 +40,7 @@ target_link_libraries(cameratunnel-common PUBLIC ws2_32)
 
 add_subdirectory(tools/vmci-spike)       # step 2
 
-# Targets are added as each plan step builds them (see docs/PLAN.md):
-#   add_subdirectory(host)               # step 3
-#   add_subdirectory(guest/camera)       # step 4
-#   add_subdirectory(guest/setup)        # step 4
+add_subdirectory(host)                   # step 3
+add_subdirectory(guest/camera)           # step 4
+add_subdirectory(guest/setup)            # step 4
+add_subdirectory(tools/source-test)      # developer test for the guest DLL
