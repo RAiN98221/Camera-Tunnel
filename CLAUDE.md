@@ -17,6 +17,7 @@ Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status secti
 - Camera only. No microphone.
 - C++20, MSVC, x64, static CRT (`/MT`), Windows SDK only (WRL for COM). No NuGet or third-party packages.
 - Guest binaries must run in the VM with nothing else installed.
+- **The repo is public** (`github.com/RAiN98221/Camera-Tunnel`). Keep personal details out of every committed file and commit message: no user-profile paths (write `%LOCALAPPDATA%`, `%USERPROFILE%` or "the project folder"), no VM name or `.vmx` path, no account names, no email addresses. Commits use the GitHub noreply address set in this repo's git config; do not change it.
 
 ## Layout
 
