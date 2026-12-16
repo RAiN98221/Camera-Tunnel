@@ -20,7 +20,7 @@ void BgraToNv12(const uint8_t* src, int stride, bool bottomUp, int width, int he
 // centre, never by stretching. Shrinking averages every source pixel under
 // each output pixel; enlarging interpolates between the two nearest.
 //
-// Not thread-safe: use one object per camera thread. It keeps its tables and
+// Not thread-safe: use one object per capture callback. It keeps its tables and
 // work buffers between calls and rebuilds them only when a size changes.
 class FrameScaler {
 public:

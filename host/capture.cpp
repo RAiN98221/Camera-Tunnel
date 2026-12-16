@@ -6,7 +6,11 @@
 #include <dshow.h>
 #include <wrl/client.h>
 
+#include <condition_variable>
 #include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -134,6 +138,18 @@ ComApartment::~ComApartment() {
 
 // Also the grabber's callback object. Its lifetime is owned by Capture, which
 // detaches it from the grabber before destroying it, so it is not ref-counted.
+//
+// The camera's own thread must get its frame buffer back at once. NVIDIA
+// Broadcast has a single buffer and waits a full frame period after getting it
+// back, so every millisecond the buffer is kept lowers the frame rate:
+// converting in the callback (4 to 7 ms) gave 25 to 27 fps instead of 30, and
+// so did keeping a reference to the sample for another thread to convert.
+// So BufferCB only copies the pixels (under 1 ms at 1080p) and returns, and a
+// worker thread runs the frame callback on the copy.
+//
+// Three same-sized buffers rotate so nothing is allocated per frame: the
+// camera thread copies into `incoming` and swaps it with `newest`; the worker
+// swaps `newest` with `working` and hands that to the callback.
 struct Capture::Impl : ISampleGrabberCB {
     FrameCallback callback;
     int width = 0;
@@ -144,7 +160,16 @@ struct Capture::Impl : ISampleGrabberCB {
     ComPtr<IMediaControl> control;
     ComPtr<ISampleGrabber> grabber;
 
-    virtual ~Impl() = default;
+    std::vector<uint8_t> incoming;  // camera thread only
+    std::vector<uint8_t> working;   // worker thread only
+    std::mutex mutex;               // guards newest, fresh and quit
+    std::condition_variable arrived;
+    std::vector<uint8_t> newest;
+    bool fresh = false;
+    bool quit = false;
+    std::thread worker;
+
+    virtual ~Impl() { StopWorker(); }
 
     STDMETHODIMP QueryInterface(REFIID iid, void** object) override {
         if (!object) return E_POINTER;
@@ -160,11 +185,51 @@ struct Capture::Impl : ISampleGrabberCB {
 
     STDMETHODIMP SampleCB(double, IMediaSample*) override { return S_OK; }
 
+    // On the camera's thread. A frame the worker has not started on yet is
+    // overwritten: only the newest one matters.
     STDMETHODIMP BufferCB(double, BYTE* buffer, long length) override {
-        if (buffer && length >= static_cast<long>(stride) * height) {
-            callback(RawFrame{buffer, width, height, stride, bottomUp});
+        if (!buffer || length < 0 || static_cast<size_t>(length) < incoming.size()) return S_OK;
+        memcpy(incoming.data(), buffer, incoming.size());
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            incoming.swap(newest);
+            fresh = true;
         }
+        arrived.notify_one();
         return S_OK;
+    }
+
+    void StartWorker() {
+        const size_t bytes = static_cast<size_t>(stride) * height;
+        incoming.resize(bytes);
+        newest.resize(bytes);
+        working.resize(bytes);
+        fresh = false;
+        quit = false;
+        worker = std::thread([this] { Work(); });
+    }
+
+    void Work() {
+        for (;;) {
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                arrived.wait(lock, [this] { return quit || fresh; });
+                if (quit) return;
+                newest.swap(working);
+                fresh = false;
+            }
+            callback(RawFrame{working.data(), width, height, stride, bottomUp});
+        }
+    }
+
+    // Returns once no callback is running and none will run.
+    void StopWorker() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            quit = true;
+        }
+        arrived.notify_one();
+        if (worker.joinable()) worker.join();
     }
 };
 
@@ -274,6 +339,7 @@ Status Capture::Start(const std::wstring& deviceName, uint32_t width, uint32_t h
     if (SUCCEEDED(impl_->graph.As(&mediaFilter))) mediaFilter->SetSyncSource(nullptr);
 
     impl_->grabber->SetCallback(impl_.get(), kCallbackBuffer);
+    impl_->StartWorker();
     hr = impl_->graph.As(&impl_->control);
     if (SUCCEEDED(hr)) hr = impl_->control->Run();
     if (FAILED(hr)) return fail(Status::CameraUnavailable, "starting the camera", hr);
@@ -292,6 +358,7 @@ void Capture::Stop() {
     if (!impl_) return;
     if (impl_->control) impl_->control->Stop();
     if (impl_->grabber) impl_->grabber->SetCallback(nullptr, 0);
+    impl_->StopWorker();
     impl_.reset();
 }
 

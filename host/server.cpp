@@ -47,7 +47,7 @@ bool PeerClosed(SOCKET s) {
     return recv(s, &byte, 1, 0) <= 0;
 }
 
-// The newest converted frame, handed from the camera thread to the sender.
+// The newest converted frame, handed from the capture callback to the sender.
 struct FrameSlot {
     std::mutex mutex;
     std::condition_variable arrived;
@@ -138,7 +138,7 @@ void Server::RunSession(SOCKET client) {
         return;
     }
 
-    // Three same-sized buffers rotate: the camera thread converts into `back`
+    // Three same-sized buffers rotate: the capture callback converts into `back`
     // and swaps it into the slot; the sender swaps the slot's into `outgoing`.
     // Nothing is copied, and a slow guest just causes frames to be overwritten.
     const size_t frameBytes = Nv12Bytes(width, height);
@@ -148,7 +148,7 @@ void Server::RunSession(SOCKET client) {
     std::vector<uint8_t> outgoing(frameBytes);
 
     // The camera delivers the size it likes; the scaler turns each frame into
-    // the size the VM asked for. Used on the camera thread only.
+    // the size the VM asked for. Used on the capture callback thread only.
     FrameScaler scaler;
 
     Capture capture;  // declared after the buffers so it stops before they go

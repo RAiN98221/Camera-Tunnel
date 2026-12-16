@@ -18,6 +18,7 @@
 
 #include <shlobj.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -109,6 +110,7 @@ int SelfTest(const std::wstring& camera, uint32_t width, uint32_t height) {
     uint64_t frames = 0;
     double convertSeconds = 0;
     Clock::time_point first, last;
+    std::vector<double> gapsMs;  // time from one frame to the next
 
     Log("selftest: opening \"%ls\" for %ux%u at %u fps", camera.c_str(), width, height, kFps);
     Capture capture;
@@ -119,6 +121,7 @@ int SelfTest(const std::wstring& camera, uint32_t width, uint32_t height) {
                        static_cast<int>(width), static_cast<int>(height), nv12.data());
         const auto after = Clock::now();
         if (frames == 0) first = before;
+        else gapsMs.push_back(std::chrono::duration<double, std::milli>(before - last).count());
         last = before;
         ++frames;
         convertSeconds += std::chrono::duration<double>(after - before).count();
@@ -141,11 +144,14 @@ int SelfTest(const std::wstring& camera, uint32_t width, uint32_t height) {
     const double seconds = std::chrono::duration<double>(last - first).count();
     uint64_t lumaSum = 0;
     for (size_t i = 0; i < static_cast<size_t>(width) * height; ++i) lumaSum += nv12[i];
-    Log("selftest: camera delivers %dx%d, output %ux%u; %llu frames, %.1f fps, "
+    std::sort(gapsMs.begin(), gapsMs.end());
+    Log("selftest: camera delivers %dx%d, output %ux%u; %llu frames, %.1f fps "
+        "(%.1f to %.1f ms between frames, median %.1f), "
         "%.2f ms per frame to scale and convert, average brightness %.0f "
         "(16 = black, 235 = white)",
         cameraWidth, cameraHeight, width, height, static_cast<unsigned long long>(frames),
-        (frames - 1) / seconds, convertSeconds / frames * 1000.0,
+        (frames - 1) / seconds, gapsMs.front(), gapsMs.back(), gapsMs[gapsMs.size() / 2],
+        convertSeconds / frames * 1000.0,
         static_cast<double>(lumaSum) / (static_cast<double>(width) * height));
 
     const std::wstring path = DataDir() + L"\\selftest-" + std::to_wstring(width) + L"x" +

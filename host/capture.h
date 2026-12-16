@@ -19,7 +19,9 @@ struct RawFrame {
     bool bottomUp;
 };
 
-// Called on the camera's streaming thread for every frame.
+// Called for every frame, always on the same thread: one that Capture owns,
+// not the camera's. It may take its time; if it takes longer than a frame
+// period, frames that arrive meanwhile are dropped and the newest is kept.
 using FrameCallback = std::function<void(const RawFrame&)>;
 
 // CoInitializeEx (multithreaded) for the lifetime of the object. Every thread

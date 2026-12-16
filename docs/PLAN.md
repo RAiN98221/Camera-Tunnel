@@ -169,9 +169,41 @@ Self-test results with the camera delivering 1920x1080 (time is scale plus conve
 | 640x480 | 3.74 ms | 27.0 fps |
 | 640x360 | 3.53 ms | 27.0 fps |
 
-The delivered rate is 25 to 27 fps against 30 requested at every size, including the unscaled one, so it is not caused by the scaling. Cause not established (probably the physical camera's rate).
+The delivered rate here is 25 to 27 fps against 30 requested. That was a second host bug, found and fixed later the same day; see the next finding.
 
 The fixed program was installed with `--install` at 10:29 on 2026-12-16 and is listening.
+
+### Finding: converting on the camera's thread lowered the frame rate (fixed on the host)
+
+Measured on 2026-12-16 with the self-test (10 s runs, 1920x1080 output):
+
+| Work done in the camera's callback | Time in callback | Gap between frames (median) | Rate |
+|---|---|---|---|
+| nothing | 0 ms | 33.6 ms | 29.8 fps |
+| copy the frame | 0.84 ms | 34.3 ms | 29.1 fps |
+| scale and convert (the code as it was) | 5.15 ms | 38.7 ms | 25.9 fps |
+
+The gap is one frame period (33.3 ms) plus the time the callback keeps the frame. The same sum predicts the earlier results at every size: 6.98 ms gives 24.8 fps (measured 24.8), 3.53 ms gives 27.1 (measured 27.0). NVIDIA Broadcast's camera has one frame buffer and waits a full period after getting it back, so it does not catch up.
+
+Ruled out:
+
+- Windows timer resolution: raising it to 1 ms with `timeBeginPeriod(1)` changed nothing (26.1 fps either way, gaps not in 15.6 ms steps).
+- The physical camera or Broadcast's effects: with an empty callback the same camera delivers 29.8 fps.
+- Keeping a reference to the sample and converting on another thread, without copying: no gain (26.1 fps), because the camera waits for its single buffer to be released.
+
+Fix, in `host/capture.cpp`: the camera's callback only copies the frame and returns; a worker thread owned by `Capture` runs the frame callback (scale, convert, hand to the sender) on the copy. Three buffers rotate so nothing is allocated per frame.
+
+Self-test after the fix, camera delivering 1920x1080 (3 s runs):
+
+| Output | Rate | Gap between frames (median) | Scale and convert |
+|---|---|---|---|
+| 1920x1080 | 29.0 fps | 34.4 ms | 4.90 ms |
+| 1280x720 | 29.1 fps | 34.2 ms | 7.61 ms |
+| 960x540 | 29.2 fps | 34.2 ms | 5.05 ms |
+| 640x480 | 29.2 fps | 34.1 ms | 3.84 ms |
+| 640x360 | 29.2 fps | 34.3 ms | 3.81 ms |
+
+The remaining gap to 30 is the copy (about 0.8 ms) plus about 0.2 ms that is there even with an empty callback; 29.8 fps is the most this camera gives any program. Installed with `--install` at 10:49 on 2026-12-16. Not yet observed with the VM connected.
 
 ### Resume here
 
@@ -181,7 +213,7 @@ The camera works in the Camera app, Teams and Google Meet. What is left is verif
 2. Failure handling: with the host program stopped (`cameratunnel-host.exe --stop`), the VM camera should show the dark placeholder instead of hanging, and the picture should return within a second or two of starting it again, without restarting the app.
 3. Persistence: the camera is still listed after a VM reboot; the host program is running after a host logoff and logon (Run entry "Camera Tunnel Host").
 4. `uninstall-guest.cmd` has never been run.
-5. Open question, low priority: the camera delivers 24 to 27 fps against 30 requested at every size, including unscaled. Cause not established.
+5. The frame-rate fix has only been measured with the host self-test. With the VM streaming, `host.log` reports sent and captured frame counts per session; divide by the session length to confirm about 29 fps there too.
 6. One `VM disconnected before the stream started` line appeared at 10:31:30 on 2026-12-16, a second before a good session. It looks like the app opening and closing the camera while probing; not investigated.
 
 Not built and not planned for now: the Ubuntu VM receiver, a microphone, Teams and Zoom testing.
