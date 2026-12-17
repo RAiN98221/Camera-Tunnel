@@ -1,0 +1,6 @@
+<Project>
+  <!-- Keep everything the panel build writes under the repo's ignored build folder. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\build\panel-obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

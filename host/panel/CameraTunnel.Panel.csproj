@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The host panel: a small WinUI 3 window opened on demand by cameratunnel-host.exe.
+    Unpackaged and framework-dependent: it needs the .NET runtime and the Windows App Runtime
+    installed on the host. Built with the dotnet CLI (scripts/build-panel.cmd), not with CMake.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>CameraTunnel.Panel</RootNamespace>
+    <AssemblyName>CameraTunnel.Panel</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.1.0</Version>
+    <Product>Camera Tunnel</Product>
+    <AssemblyTitle>Camera Tunnel</AssemblyTitle>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <!-- No debug file: it would carry the build machine's folder paths into the installed panel. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <!-- Program.cs has the entry point, so it can check for a panel that is already open first. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\build\bin\$(Configuration)\panel\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+    <!-- Both packages are pinned to an exact version, and packages.lock.json pins what they pull in. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <!--
+    Only the WinUI part of the Windows App SDK, not the whole Microsoft.WindowsAppSDK package,
+    which would also bring in its AI, machine-learning, search and widget components.
+    The Runtime package is what makes the app use the installed Windows App Runtime
+    (framework-dependent); without it the build bundles the runtime instead.
+    Keep both at the same version, and at or below the Windows App Runtime installed on the host.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="[2.7.2]" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="[2.7.2]" />
+  </ItemGroup>
+
+</Project>
