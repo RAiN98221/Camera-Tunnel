@@ -4,16 +4,12 @@
 // states the mockup did not show are worded to match.
 #pragma once
 
+#include "common/tone.h"
 #include "guest/app/monitor.h"
 
 #include <string>
 
 namespace cameratunnel {
-
-// Grey is "nothing to say yet"; as an icon it is the plain outline with no
-// dot. Blue is only ever an icon: ready, waiting for an app to use the camera.
-// The numbers pick the icon (guest/app/resource.h) and the colours.
-enum class Tone { Grey, Green, Amber, Red, Blue };
 
 struct StatusRow {
     Tone tone = Tone::Grey;

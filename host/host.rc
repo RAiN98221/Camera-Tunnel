@@ -14,6 +14,8 @@ IDI_PAUSED_ON_DARK   ICON "assets/host-paused-on-dark.ico"
 IDI_PAUSED_ON_LIGHT  ICON "assets/host-paused-on-light.ico"
 IDI_PROBLEM_ON_DARK  ICON "assets/host-problem-on-dark.ico"
 IDI_PROBLEM_ON_LIGHT ICON "assets/host-problem-on-light.ico"
+IDI_PLAIN_ON_DARK    ICON "assets/host-plain-on-dark.ico"
+IDI_PLAIN_ON_LIGHT   ICON "assets/host-plain-on-light.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION CAMERATUNNEL_VERSION_MAJOR, CAMERATUNNEL_VERSION_MINOR, CAMERATUNNEL_VERSION_PATCH, 0

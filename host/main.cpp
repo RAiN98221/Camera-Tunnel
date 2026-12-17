@@ -3,8 +3,15 @@
 //   cameratunnel-host.exe                 what a double-click does. The installed
 //                                         copy (the Start menu's "Camera Tunnel")
 //                                         runs the program if it is not running
-//                                         and opens the panel. Any other copy
-//                                         says how to install it.
+//                                         and opens the panel; if the panel
+//                                         cannot open, the setup window. Any
+//                                         other copy opens the setup window.
+//   cameratunnel-host.exe --setup         the setup window, wherever the file is
+//   cameratunnel-host.exe --runtimes      the "Runtimes for the panel" dialog
+//   --demo <state> [--theme dark|light]   with --setup or --runtimes: a made-up
+//                                         state, shown without taking the focus
+//   --pretend-runtimes ok|missing|net|war for tests: the panel's runtimes look
+//                                         missing (host/runtimes.h)
 //   cameratunnel-host.exe --run           serve the camera to the VM, with an icon
 //                                         next to the clock. The sign-in entry,
 //                                         --install and the panel start it so.
@@ -32,7 +39,10 @@
 #include "host/convert.h"
 #include "host/engine.h"
 #include "host/install.h"
+#include "host/pipe_client.h"
+#include "host/runtimes.h"
 #include "host/settings.h"
+#include "host/setup_window.h"
 #include "host/tray.h"
 
 #include <shlobj.h>
@@ -210,36 +220,38 @@ void SayHowRemovalWent(RemoveResult result) {
 }
 
 // A start with no switch: a double-click on the file, or the Start menu.
-int OpenForTheUser() {
-    if (!IsInstalledCopy()) {
-        // The setup window comes here. Until it is built, this says what to do.
-        Say(L"This copy of Camera Tunnel is not installed.\n\n"
-            L"To install it for your account, run it once with --install. To run it from "
-            L"this folder without installing, start it with --run.",
-            MB_ICONINFORMATION);
-        return 0;
-    }
+int OpenForTheUser(HINSTANCE module) {
+    const WindowOptions plain;
+    if (!IsInstalledCopy()) return RunSetupWindow(module, plain);
     // By the installed path, not by this file's own: they are the same file,
     // but under another name (a second name for it in another folder) the
     // panel beside it would be somebody else's.
     const std::wstring self = InstalledExePath();
-    if (!HostRunning() && !StartHostProgram(self)) {
+    // The program first: it serves the VM whether or not the panel can run.
+    // The panel talks only to the installed program. If another copy runs (one
+    // from a download folder), or the panel cannot start here, the setup
+    // window says what is going on instead.
+    if (HostRunning()) {
+        if (!AskHost().installedCopy) return RunSetupWindow(module, plain);
+    } else if (!StartHostProgram(self)) {
         Log("started from the Start menu: cannot start the host program (error %lu)",
             GetLastError());
-        Say(L"Camera Tunnel could not be started.", MB_ICONWARNING);
-        return 1;
+        return RunSetupWindow(module, plain);
     }
+    if (!CheckPanel(self).Usable()) return RunSetupWindow(module, plain);
     if (StartPanelBeside(self)) return 0;
-    // No panel, or one that does not start. The setup window comes here too.
-    Say(L"Camera Tunnel is running, but its panel could not be opened.\n\n"
-        L"Use its icon next to the clock (it may be behind the ^ arrow there).",
-        MB_ICONINFORMATION);
-    return 0;
+    return RunSetupWindow(module, plain);  // it does not start after all
 }
 
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
+    // Libraries loaded while running (by Windows on this program's behalf
+    // among them) come from the system folder only, as the linked ones do
+    // (/DEPENDENTLOADFLAG in CMakeLists.txt). The folder this file is in may be
+    // a download folder that anything can write to.
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+
     bool run = false;
     bool console = false;
     bool selfTest = false;
@@ -247,6 +259,9 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
     bool install = false;
     bool uninstall = false;
     bool fromApps = false;
+    bool setup = false;
+    bool runtimes = false;
+    WindowOptions window;
     std::wstring camera;  // empty: the camera chosen in the panel
     uint32_t testWidth = 1920;
     uint32_t testHeight = 1080;
@@ -269,6 +284,17 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
         else if (arg == kUninstallSwitch) uninstall = true;
         else if (arg == kFromAppsSwitch) fromApps = true;
         else if (arg == L"--camera" && i + 1 < __argc) camera = __wargv[++i];
+        else if (arg == L"--setup") setup = true;
+        else if (arg == L"--runtimes") runtimes = true;
+        else if (arg == L"--demo" && i + 1 < __argc) window.demo = __wargv[++i];
+        else if (arg == L"--theme" && i + 1 < __argc) {
+            const std::wstring theme = __wargv[++i];
+            if (theme == L"dark") window.theme = 0;
+            else if (theme == L"light") window.theme = 1;
+            else return 2;
+        } else if (arg == L"--pretend-runtimes" && i + 1 < __argc) {
+            if (!PretendRuntimes(__wargv[++i])) return 2;
+        }
     }
 
     // Before anything is opened, written or signalled. This program belongs to
@@ -303,6 +329,8 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
         return SelfTest(IsValidCameraName(camera) ? camera : LoadSettings().camera, testWidth,
                         testHeight);
     }
+    if (runtimes) return RunRuntimesWindow(module, window);
+    if (setup) return RunSetupWindow(module, window);
     if (install) return Install() == InstallResult::Done ? 0 : 1;
     if (uninstall) {
         const RemoveResult result = Uninstall();
@@ -310,7 +338,7 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
         return result == RemoveResult::Done ? 0 : 1;
     }
     // --camera names a camera "for this run", so it asks for a run as well.
-    if (!run && !console && camera.empty()) return OpenForTheUser();
+    if (!run && !console && camera.empty()) return OpenForTheUser(module);
 
     const HANDLE instance = CreateMutexW(nullptr, TRUE, kInstanceMutex);
     if (!instance || GetLastError() == ERROR_ALREADY_EXISTS) {

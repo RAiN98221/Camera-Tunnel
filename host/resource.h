@@ -15,3 +15,7 @@
 #define IDI_PAUSED_ON_LIGHT 15
 #define IDI_PROBLEM_ON_DARK 16
 #define IDI_PROBLEM_ON_LIGHT 17
+// The outline with no dot, for a title bar with no state to show (the setup
+// window while nothing runs, and the runtimes dialog).
+#define IDI_PLAIN_ON_DARK 18
+#define IDI_PLAIN_ON_LIGHT 19

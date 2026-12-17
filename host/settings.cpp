@@ -191,6 +191,17 @@ bool AutostartWanted() {
     return ReadFlag(kStartAtSignInValue, true);
 }
 
+bool SetAutostartWanted(bool on) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kSettingsKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                        nullptr) != ERROR_SUCCESS) {
+        return false;
+    }
+    const bool written = WriteFlag(key, kStartAtSignInValue, on);
+    RegCloseKey(key);
+    return written;
+}
+
 bool WriteAutostartEntry(const std::wstring& exePath) {
     if (exePath.empty() || exePath.find(L'"') != std::wstring::npos) return false;
     // Quoted: the path has spaces. With the switch: started without one, the

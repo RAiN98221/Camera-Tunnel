@@ -61,6 +61,10 @@ bool StartHostProgram(const std::wstring& exePath);
 // False if it is not there or does not start.
 bool StartPanelBeside(const std::wstring& hostExePath);
 
+// Starts this program's own file again with the given switches, which must be
+// this program's own fixed words (the setup window's "Get the runtimes…").
+bool StartThisProgram(const std::wstring& switches);
+
 enum class InstallResult {
     Done,
     PanelNotReplaced,  // installed and running, but an open panel kept its old files

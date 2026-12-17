@@ -75,4 +75,8 @@ bool SetAutostart(bool on, const std::wstring& exePath);
 // install then leaves the entry away. True if they never touched the switch.
 bool AutostartWanted();
 
+// Saves the choice alone, for an install to follow (the setup window's check
+// box before anything is installed). Writes no entry.
+bool SetAutostartWanted(bool on);
+
 }  // namespace cameratunnel

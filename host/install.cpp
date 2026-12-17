@@ -329,6 +329,10 @@ bool StartHostProgram(const std::wstring& exePath) {
     return StartProgram(exePath, kRunSwitch);
 }
 
+bool StartThisProgram(const std::wstring& switches) {
+    return StartProgram(OwnExePath(), switches.c_str());
+}
+
 bool StartPanelBeside(const std::wstring& hostExePath) {
     const std::wstring panel = PanelPathBeside(hostExePath);
     const DWORD attributes = panel.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(panel.c_str());

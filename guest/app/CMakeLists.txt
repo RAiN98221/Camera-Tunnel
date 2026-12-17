@@ -24,16 +24,17 @@ add_executable(cameratunnel-guest-app WIN32
 set_target_properties(cameratunnel-guest-app PROPERTIES OUTPUT_NAME cameratunnel-guest)
 target_link_libraries(cameratunnel-guest-app PRIVATE
     cameratunnel-guest-applib
-    gdiplus dwmapi comctl32 user32 gdi32)
+    cameratunnel-window-kit)
 
 # app.rc embeds cameratunnel-guest.dll, which it finds through this folder.
 add_dependencies(cameratunnel-guest-app cameratunnel-guest)
 target_include_directories(cameratunnel-guest-app PRIVATE "$<TARGET_FILE_DIR:cameratunnel-guest>")
 
-target_link_options(cameratunnel-guest-app PRIVATE
-    # Windows DLLs this program is linked against are loaded from the system
-    # folder only, never from the folder the program was started from. The
-    # program can run with administrator rights out of a download folder.
-    /DEPENDENTLOADFLAG:0x800
-    # The manifest in app.manifest states the rights it starts with.
-    /MANIFESTUAC:NO)
+# Windows DLLs are loaded from the system folder only, never from the folder
+# the program was started from (see cameratunnel_system_dlls_only). The
+# program can run with administrator rights out of a download folder.
+cameratunnel_system_dlls_only(cameratunnel-guest-app
+    mfplat.dll mf.dll mfsensorgroup.dll ole32.dll oleaut32.dll shell32.dll ws2_32.dll advapi32.dll
+    user32.dll wtsapi32.dll version.dll gdiplus.dll dwmapi.dll comctl32.dll gdi32.dll)
+# The manifest in app.manifest states the rights it starts with.
+target_link_options(cameratunnel-guest-app PRIVATE /MANIFESTUAC:NO)

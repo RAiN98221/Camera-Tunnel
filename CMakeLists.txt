@@ -42,6 +42,28 @@ target_include_directories(cameratunnel-common
     PRIVATE "${VMCI_SDK_INCLUDE}")
 target_link_libraries(cameratunnel-common PUBLIC ws2_32 advapi32 user32 wtsapi32 version)
 
+# The look the windows of the VM app and of the host program share.
+add_library(cameratunnel-window-kit STATIC common/window_kit.cpp)
+target_link_libraries(cameratunnel-window-kit PUBLIC cameratunnel-common gdiplus dwmapi comctl32 gdi32)
+
+# For the two programs a user starts from a folder they do not control (a
+# download folder): every Windows DLL comes from the system folder, also the
+# ones those DLLs need in turn. /DEPENDENTLOADFLAG covers the program's own
+# imports only; a system DLL it imports still looks for its own dependencies
+# in the program's folder first (advapi32 for SspiCli.dll, seen on
+# 2026-12-17). So every DLL but kernel32 is delay-loaded: it is loaded at its
+# first call, after SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32),
+# which is the program's first statement and then holds for the dependencies
+# too. List exactly what the program imports (dumpbin /imports): a name it
+# does not import is a linker warning.
+function(cameratunnel_system_dlls_only target)
+    target_link_options(${target} PRIVATE /DEPENDENTLOADFLAG:0x800)
+    foreach(dll IN LISTS ARGN)
+        target_link_options(${target} PRIVATE /DELAYLOAD:${dll})
+    endforeach()
+    target_link_libraries(${target} PRIVATE delayimp)
+endfunction()
+
 add_subdirectory(tools/vmci-spike)       # step 2
 
 add_subdirectory(host)                   # step 3
@@ -50,3 +72,4 @@ add_subdirectory(guest/app)              # the VM app: window, tray icon and ins
 add_subdirectory(tools/source-test)      # developer test for the guest DLL
 add_subdirectory(tools/status-test)      # asks the host program for its status, from the VM
 add_subdirectory(tools/guest-app-test)   # developer test for the VM app
+add_subdirectory(tools/host-test)        # developer test for the host program's setup parts

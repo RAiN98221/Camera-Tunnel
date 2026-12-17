@@ -7,6 +7,8 @@
 #include <windows.h>
 #include <shellapi.h>
 
+#include "host/runtimes.h"
+
 #include <string>
 
 namespace cameratunnel {
@@ -42,6 +44,7 @@ private:
     void OnIconClicked(POINT at);
     bool PanelOpenOrJustClosed();
     bool OpenPanel();
+    const PanelCheck& Panel();
     void OpenLog();
     HICON LoadTrayIcon(int state, bool lightBackground, int size) const;
 
@@ -58,6 +61,8 @@ private:
     std::wstring shownTip_;
     ULONGLONG lastKeySelectMs_ = 0;
     HANDLE panelProcess_ = nullptr;  // the panel this program last started, if any
+    PanelCheck panelCheck_;          // whether the panel can run here, looked at
+    ULONGLONG panelCheckedMs_ = 0;   // at this time (GetTickCount64), 0: never
 };
 
 }  // namespace cameratunnel

@@ -2,6 +2,7 @@
 
 #include "common/log.h"
 #include "host/engine.h"
+#include "host/install.h"
 #include "host/resource.h"
 #include "host/settings.h"
 #include "host/status.h"
@@ -24,7 +25,11 @@ constexpr UINT kIconId = 1;
 constexpr UINT_PTR kRefreshTimer = 1;
 constexpr UINT kRefreshMs = 1000;
 
-enum MenuCommand : UINT { kMenuOpen = 1, kMenuPause, kMenuLog, kMenuQuit };
+enum MenuCommand : UINT { kMenuOpen = 1, kMenuRuntimes, kMenuPause, kMenuLog, kMenuQuit };
+
+// How long the answer of the runtime check is used before it is asked again,
+// so that a click on the icon costs nothing.
+constexpr ULONGLONG kPanelCheckMs = 5000;
 
 // Whether Windows is set to light colours for the taskbar ("SystemUsesLightTheme")
 // or for apps ("AppsUseLightTheme"). Light when the setting is missing.
@@ -393,8 +398,11 @@ void Tray::ShowMenu(POINT at) {
     if (!menu) return;
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, MenuStatusText(status).c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    const bool panel = engine_.PanelReachable() && FileExists(PanelPath());
+    const PanelCheck& check = Panel();
+    const bool panel = engine_.PanelReachable() && check.Usable();
     AppendMenuW(menu, MF_STRING | (panel ? 0u : MF_GRAYED), kMenuOpen, L"Open Camera Tunnel");
+    // The panel is there but cannot run: the dialog says which runtime it needs.
+    if (check.RuntimesMissing()) AppendMenuW(menu, MF_STRING, kMenuRuntimes, L"Get the runtimes…");
     AppendMenuW(menu, MF_STRING, kMenuPause, status.paused ? L"Resume camera" : L"Pause camera");
     AppendMenuW(menu, MF_STRING, kMenuLog, L"Open log");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -413,6 +421,14 @@ void Tray::ShowMenu(POINT at) {
         case kMenuOpen:
             OpenPanel();
             break;
+        case kMenuRuntimes: {
+            // This program's own file, with its own fixed switches.
+            std::wstring switches = L"--runtimes";
+            if (!PretendedRuntimes().empty()) switches += L" --pretend-runtimes " + PretendedRuntimes();
+            if (!StartThisProgram(switches)) Log("tray: the runtimes dialog did not start");
+            panelCheckedMs_ = 0;  // look again next time: the user is about to install something
+            break;
+        }
         case kMenuPause:
             // Decided from the state the menu showed, so the item does what it said.
             engine_.SetPaused(!status.paused);
@@ -436,6 +452,9 @@ bool Tray::OpenPanel() {
     // (What is started here gets this program's rights. They are never more
     // than the desktop's: main.cpp does not run otherwise.)
     if (!engine_.PanelReachable()) return false;
+    // A panel whose runtime is missing would only show Windows' message about
+    // it; the menu offers the runtimes dialog instead.
+    if (!Panel().Usable()) return false;
     // By full path, from the folder this program is in: never through the
     // search path, the current folder or a shell command line.
     const std::wstring path = PanelPath();
@@ -462,6 +481,15 @@ bool Tray::OpenPanel() {
         panelProcess_ = process.hProcess;  // kept to tell whether the panel is open
     }
     return true;
+}
+
+const PanelCheck& Tray::Panel() {
+    const ULONGLONG now = GetTickCount64();
+    if (panelCheckedMs_ == 0 || now - panelCheckedMs_ >= kPanelCheckMs) {
+        panelCheck_ = CheckPanel(OwnExePath());
+        panelCheckedMs_ = now;
+    }
+    return panelCheck_;
 }
 
 void Tray::OpenLog() {
