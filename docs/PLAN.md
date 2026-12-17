@@ -212,8 +212,46 @@ The camera works in the Camera app, Teams and Google Meet. What is left is verif
 1. Remote participants: confirm from a second device that others in a Teams call and a Meet call see the video. VCamSample's README reports Teams showing a preview while remote participants see nothing, cause unknown. The user has only reported that the camera works, not what the other side sees.
 2. Failure handling: with the host program stopped (`cameratunnel-host.exe --stop`), the VM camera should show the dark placeholder instead of hanging, and the picture should return within a second or two of starting it again, without restarting the app.
 3. Persistence: the camera is still listed after a VM reboot; the host program is running after a host logoff and logon (Run entry "Camera Tunnel Host").
-4. `uninstall-guest.cmd` has never been run.
+4. Removing the camera from the VM has never been run. `uninstall-guest.cmd` is gone; Remove in the VM app replaces it (see the user interface round below).
 5. The frame-rate fix has only been measured with the host self-test. With the VM streaming, `host.log` reports sent and captured frame counts per session; divide by the session length to confirm about 29 fps there too.
 6. One `VM disconnected before the stream started` line appeared at 10:31:30 on 2026-12-16, a second before a good session. It looks like the app opening and closing the camera while probing; not investigated.
 
-Not built and not planned for now: the Ubuntu VM receiver, a microphone, Teams and Zoom testing.
+Not built and not planned for now: the Ubuntu VM receiver, a microphone.
+
+## User interface round (version 1.1)
+
+Started 2026-12-16. The plan, the decisions and a detailed Status section are in [PLAN-UI.md](PLAN-UI.md); the signed-off mockup is [mockups/ui.html](mockups/ui.html). This section is the short version.
+
+What it adds:
+
+- **Host:** a tray icon with four states (ready, live, paused, camera problem), a right-click menu, three notifications, a pause switch that closes the camera, a choice of camera, and a small panel (`host/panel/`, C# with WinUI 3) opened from the icon. The panel talks to the host program over a named pipe.
+- **VM:** one file, `cameratunnel-guest.exe`, with the camera DLL inside it: a window with Install, Update and Remove, and a tray icon that shows whether the tunnel is working. It replaces `guest/setup/`, `install-guest.cmd` and `uninstall-guest.cmd`, which were deleted.
+- **Wire format:** `Status::Paused` on the video channel, and a second VMCI port (47001) on which the VM app asks the host program for its state.
+
+What changed against the first round's design above:
+
+- The layout table and the "Guest setup" section describe the first round. The current layout is in [CLAUDE.md](../CLAUDE.md).
+- "No NuGet packages" now has one exception, the host panel, decided by the user.
+- The host program starts at sign-in through a per-user Run entry, not a scheduled task, and now shows a tray icon instead of running hidden.
+
+Status on 2026-12-17:
+
+| Step | State |
+|---|---|
+| 1. Mockup | Signed off by the user |
+| 2. Toolchain (.NET SDK, Windows App Runtime) | Done |
+| 3. Host: status, settings, pause, camera choice, control pipe | Done, reviewed |
+| 4. Host: tray icon, menu, notifications | Done, reviewed |
+| 5. Host panel | Done, reviewed |
+| 6. Wire format and VM status channel | Done, reviewed |
+| 7. VM app | Done, reviewed |
+| 8. Docs, rules, hand-off | Done |
+| 9. Final review of the whole round | Done on 2026-12-17: final security review, maximum code review, a second security read and a short read of the fixes; all findings fixed or listed with the reason |
+
+Every code step ended with a code review and a security review; the findings and what was left are listed per step in [PLAN-UI.md](PLAN-UI.md).
+
+Not yet done for this round:
+
+- **Nothing of it is installed.** The host still runs the first round's build and the VM still has the first round's camera. Installing is the user's step, now that step 9 is done.
+- **Nothing of it has run in the VM.** The host cannot reach its own VMCI ports, so the status channel, the VM app's installer (which needs administrator rights) and the tray icon in the VM are untested there. The checks for the user are listed under Verification and in the Status section of [PLAN-UI.md](PLAN-UI.md).
+- The open checks 1 to 6 above still stand.

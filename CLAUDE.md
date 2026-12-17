@@ -4,35 +4,60 @@ Makes the host's NVIDIA Broadcast camera usable inside a VMware Workstation Wind
 
 Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status section when a step finishes.
 
+User interface round (approved 2026-12-16; built, not yet run in the VM): [docs/PLAN-UI.md](docs/PLAN-UI.md), with its own Status section. The mockup, [docs/mockups/ui.html](docs/mockups/ui.html), is the specification for layout, wording, states and icons.
+
+## How the user wants work done
+
+Stated by the user on 2026-12-16.
+
+- **Mockup before UI code.** Any user interface work starts with a mockup (an interactive, self-contained web page under `docs/mockups/`). No UI code is written until the user has signed the mockup off.
+- **Review after every code increment.** Each increment ends with a standard code review (`/code-review medium`) and a security review (`/security-review`) of that increment's changes; fix the findings and report them before the next increment.
+- **Stop after every increment** (added by the user on 2026-12-16): once an increment is built, checked, reviewed and reported, wait for the user's approval before starting the next one.
+- **A review increment ends each round:** a maximum-level code review (`/code-review max`) and a full security review over everything the round changed.
+- Commit and push only when asked.
+
 ## How it works
 
-- **Host program** (`cameratunnel-host.exe`): captures `Camera (NVIDIA Broadcast)` through DirectShow, converts BGRA to NV12 and sends raw frames over a VMCI stream socket.
+- **Host program** (`cameratunnel-host.exe`): captures `Camera (NVIDIA Broadcast)` through DirectShow, converts BGRA to NV12 and sends raw frames over a VMCI stream socket. It is the always-on part and owns the tray icon, the notifications, the saved settings (`HKCU\Software\CameraTunnel`) and pause.
+- **Host panel** (`panel\CameraTunnel.Panel.exe`, C#, WinUI 3): a small window opened from the tray icon. It holds no state: it talks to the host program over the named pipe `\\.\pipe\CameraTunnelHost` (format at the top of [host/control.h](host/control.h)). Everything works without it except choosing the camera and the two switches.
 - **Guest camera** (`cameratunnel-guest.dll`): a Media Foundation custom media source, registered with `MFCreateVirtualCamera`, that receives the frames and appears in the VM as the camera "NVIDIA Broadcast (Host)".
-- **Guest setup** (`cameratunnel-guest-setup.exe`): installs and removes that virtual camera.
-- Wire format: [common/protocol.h](common/protocol.h). Guest connects to host CID 2, port 47000.
+- **VM app** (`cameratunnel-guest.exe`): the one file the VM needs, with the camera DLL embedded as a resource. Window (no switch), tray icon (`--tray`), and the installer that runs with administrator rights (`--install`, `--uninstall`). It only reads state; the camera never depends on it running.
+- Wire format: [common/protocol.h](common/protocol.h). Guest connects to host CID 2: port 47000 for video, port 47001 for the status question the VM app asks every two seconds (8 bytes out, 28 back, connection closed).
 
 ## Hard constraints
 
 - **No network streaming.** No IP sockets, RTSP, NDI, OBS or video encoding. The user chose VMCI specifically to avoid these. Frames travel uncompressed.
 - Camera only. No microphone.
 - C++20, MSVC, x64, static CRT (`/MT`), Windows SDK only (WRL for COM). No NuGet or third-party packages.
+- **One exception, decided by the user on 2026-12-16: the host panel** (`host/panel/`) is C# with WinUI 3 and the two Windows App SDK packages listed under Dependencies. Nothing else may use C#, .NET or a package: not the host program, not anything that runs in the VM.
 - Guest binaries must run in the VM with nothing else installed.
+- **One install in the VM must stay enough** (user, 2026-12-16), for any number of restarts. Nothing may be added that needs renewing or running by hand afterwards: no session-lifetime camera, no "run once" entries, no temporary files the camera depends on. The tray icon is optional and must never be needed for the camera to work.
+- **The VM is untrusted input to the host.** Messages from it are fixed-size, checked for magic (and for version on the video channel; a status question is answered whatever its version, on purpose), bounded, and never reach a file path, the registry or a command line. The picture size it asks for must be one of the five in `kVideoSizes` (`common/protocol.h`). It must ask for 30 frames a second (`kVideoFps`). How often it connects and how fast it reads are its own choice, so every wait on it has a time limit, and every log line it can cause without the camera being opened is rate-limited (`LogLimiter`). The lines for a stream starting and ending come once per camera opening, which takes about half a second, and the log is kept near 2 MB whatever is written. The same goes for what the host tells the VM app: it is only printed.
 - **The repo is public** (`github.com/RAiN98221/Camera-Tunnel`). Keep personal details out of every committed file and commit message: no user-profile paths (write `%LOCALAPPDATA%`, `%USERPROFILE%` or "the project folder"), no VM name or `.vmx` path, no account names, no email addresses. Commits use the GitHub noreply address set in this repo's git config; do not change it.
 
 ## Layout
 
 | Path | Purpose | State |
 |---|---|---|
-| `common/protocol.h` | Wire format shared by both sides | written |
-| `common/vmci_socket.h/.cpp` | Wrapper over Winsock and `vmci_sockets.h` | works host to VM |
-| `common/log.h/.cpp` | File logger used by both sides | works |
+| `common/protocol.h` | Wire format shared by both sides: video and status | video works host to VM; status not yet run in the VM |
+| `common/vmci_socket.h/.cpp` | Wrapper over Winsock and `vmci_sockets.h`, with waits that have a time limit | works host to VM |
+| `common/status_query.h/.cpp` | Both ends of the status exchange, so they cannot drift apart | self-test passes; not yet run in the VM |
+| `common/log.h/.cpp` | File logger used by both sides: opens the file for each line (several processes write one log, none holds it), moves it to `.old` above 1 MB (renamed through the open file, so two writers cannot lose a half), never writes through a link (a reparse point or a file with a second name), `Utf8()` for names and paths (never `%ls`), `LogLimiter` for lines whose frequency the VM decides | works |
+| `common/desktop_rights.h/.cpp` | `RunsAboveDesktop()`: whether this process has rights Explorer has not ("Run as administrator"). Not the same as having administrator rights: false where User Account Control is off. Decided by the account: a full-rights token is above; administrator rights in an account other than the signed-in one are above; in the signed-in account the process is compared with Explorer | tested on the host without such rights only |
+| `common/admin_folder.h/.cpp` | The check on the VM's log folder, shared by the installer and the camera DLL | tested on the host; not yet run with the real folder |
+| `common/version.h` | The version number (1.1.0) for every binary | written |
+| `host/` | `cameratunnel-host.exe`: `capture` (DirectShow, camera list), `convert` (scale to the requested size, BGRX to NV12), `server` (VMCI video listener), `status` (state and notification events), `settings` (registry, install paths, sign-in entry), `engine` (one set of calls over those), `control` (named pipe for the panel), `vmstatus` (VMCI status listener), `tray` (icon, menu, notifications), `main` (options, self-test, install) | video path works with the VM; the UI parts are tested on the host only and not installed yet |
+| `host/panel/` | `CameraTunnel.Panel.exe` (C#, WinUI 3): `MainWindow`, `PipeClient`, `HostStatus`, `Program` | tested on the host; not installed yet |
+| `assets/` | Icons (`.ico`) for host and VM in four states, light and dark taskbar; drawn by `scripts/make-icons.ps1` | written |
+| `guest/ids.h` | Camera class ID and name, shared by the DLL and the VM app | written |
+| `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app, Teams and Google Meet |
+| `guest/app/` | `cameratunnel-guest.exe`: `setup` (install and remove), `window`, `tray`, `monitor` (looks at the state every 2 s), `state`, `text` (all wording), `launch`, `paths`, `main` | tested on the host as far as possible; the installer has never run with administrator rights |
 | `tools/vmci-spike/` | Throwaway transport test; guest side run by `scripts/run-spike-guest.cmd` | done: passed in the VM |
 | `tools/source-test/` | Harness that loads the guest DLL directly and reads it with a Source Reader | works on the host (placeholder path only) |
-| `host/` | `cameratunnel-host.exe`: `capture` (DirectShow), `convert` (scale to the requested size, BGRX to NV12), `server` (VMCI listener), `main` (options, self-test, install) | works with the VM; self-test passes at all five sizes |
-| `guest/ids.h` | Camera class ID and name, shared by the DLL and setup | written |
-| `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app, Teams and Google Meet |
-| `guest/setup/` | `cameratunnel-guest-setup.exe` (`install` / `uninstall`) | works |
-| `scripts/` | `install-guest.cmd`, `uninstall-guest.cmd` (run as admin in the VM) | install works; uninstall not yet run |
+| `tools/status-test/` | Asks the host program for its status from the VM; `selftest` checks both ends with no VM | self-test passes; not yet run in the VM |
+| `tools/guest-app-test/` | Developer tests of the VM app's parts against scratch folders | passes on the host |
+| `scripts/` | `build-panel.cmd` (builds the panel), `make-icons.ps1` (redraws `assets/`), `run-spike-guest.cmd` | work |
+| `docs/` | `PLAN.md`, `PLAN-UI.md` (each with a Status section), `mockups/ui.html` | kept current |
 
 New targets are added to the top-level [CMakeLists.txt](CMakeLists.txt) with `add_subdirectory` and link `cameratunnel-common`.
 
@@ -43,19 +68,35 @@ Needs Visual Studio 2026 Build Tools (winget id `Microsoft.VisualStudio.BuildToo
 ```
 cmake --preset msvc
 cmake --build --preset release
+scripts\build-panel.cmd
 ```
 
-Binaries land in `build/bin/Release/`. Include `<winsock2.h>` before `<windows.h>` in any file that uses sockets.
+Binaries land in `build/bin/Release/`, the panel in `build/bin/Release/panel/`. Include `<winsock2.h>` before `<windows.h>` in any file that uses sockets.
+
+- The panel needs the .NET SDK (`dotnet` on PATH). `build-panel.cmd` restores in locked mode: it fails if the packages would differ from `host/panel/packages.lock.json`.
+- `cameratunnel-guest.exe` embeds `cameratunnel-guest.dll`; the build order and the re-embedding after a DLL change are handled by CMake (`guest/app/CMakeLists.txt`). `guest-app-test.exe embedded <exe> <dll>` checks the two match.
+- Build with no warnings (`/W4`); treat a new warning as a failure.
 
 ## Dependencies: keep them current
 
 The user wants dependencies kept up to date to avoid security vulnerabilities (stated 2026-12-15).
 
 - Use the newest stable release of anything installed or referenced, not an older supported line. Check what is current before installing; do not rely on memory for version numbers.
-- The only build dependency is the Build Tools. Before a build session, check for an update with `winget upgrade --id Microsoft.VisualStudio.BuildTools --exact` and tell the user if one is pending. Installing it needs their UAC approval.
-- When the Build Tools move to a new major version, update the generator in [CMakePresets.json](CMakePresets.json).
-- Runtime dependencies are parts of Windows and VMware (Media Foundation, DirectShow, VMCI drivers); they update with Windows Update, VMware Workstation and VMware Tools. Rebuild after a Build Tools update so the statically linked runtime in the binaries is current too.
-- Keep the "no third-party packages" rule: every added package is one more thing to patch.
+- Before a build session, check each of these and tell the user if an update is pending. Installing one needs their UAC approval.
+
+  | Dependency | Used for | Installed (2026-12-17) | How to check (looks only, installs nothing) |
+  |---|---|---|---|
+  | Visual Studio Build Tools 2026 | everything in C++ | 18.13.2 | `winget list --id Microsoft.VisualStudio.BuildTools --exact --upgrade-available` |
+  | .NET SDK | building the panel; its runtime runs the panel | 11.0.101 | `winget list --id Microsoft.DotNet.SDK.11 --exact --upgrade-available` |
+  | Windows App Runtime | running the panel | 2.7.2 | `winget list --id Microsoft.WindowsAppRuntime.2 --exact --upgrade-available`; winget can lag behind (it had 2.7.0 when 2.7.2 was out), so also look at Microsoft's Windows App SDK downloads page. An installer from there is run only after checking its Microsoft signature |
+  | NuGet: `Microsoft.WindowsAppSDK.WinUI`, `Microsoft.WindowsAppSDK.Runtime` | the panel | both pinned to 2.7.2 | `dotnet list host\panel\CameraTunnel.Panel.csproj package --outdated` |
+
+- **`winget upgrade --id ...` is not a check: it installs the update at once** (that is how the Build Tools went from 18.13.1 to 18.13.2 on 2026-12-17 without the user being asked). `winget list ... --upgrade-available` prints a row with the new version if there is one and "No installed package found" if there is none. Run `winget upgrade` only after the user has said yes.
+- The two NuGet packages are pinned to exact versions in `CameraTunnel.Panel.csproj` and locked in `packages.lock.json`; `nuget.config` allows nuget.org only. To move to a new version: change both versions together, run `dotnet restore --force-evaluate` once in `host\panel`, rebuild. The installed Windows App Runtime must be at least the package version, so update the runtime first.
+- `Microsoft.Windows.SDK.NET.Ref` is not in the lock file on purpose: its version comes with the installed .NET SDK and follows SDK updates.
+- When the Build Tools move to a new major version, update the generator in [CMakePresets.json](CMakePresets.json). When .NET moves to a new major version, update `TargetFramework` in the panel's project file and the winget id above.
+- Runtime dependencies in the VM and for the host program are parts of Windows and VMware (Media Foundation, DirectShow, VMCI drivers); they update with Windows Update, VMware Workstation and VMware Tools. Rebuild after a Build Tools update so the statically linked runtime in the binaries is current too.
+- Keep the "no third-party packages" rule outside the panel: every added package is one more thing to patch.
 
 ## Rules for the guest camera DLL
 
@@ -71,7 +112,45 @@ The DLL is loaded by the Windows camera service (Frame Server, running as LOCAL 
 - Do not call `DisableThreadLibraryCalls`: the DLL links the static CRT, which needs thread notifications.
 - No heavy work before `Start`. `Pause` returns `MF_E_INVALID_STATE_TRANSITION`.
 - Never block the camera service: if the host is unreachable, deliver a dark placeholder frame at 30 fps and retry the connection every second.
-- A DLL in use by the camera service is locked. Run `uninstall-guest.cmd` (or stop the `FrameServer` service) before replacing it.
+- A DLL in use by the camera service is locked. The VM app's installer stops the `FrameServerMonitor` and `FrameServer` services before replacing it; if an app still holds the camera the install fails and says so.
+- The DLL logs to `%ProgramData%\CameraTunnel\guest.log` as LOCAL SERVICE; the installer gives that account write access to the folder. It logs only if the folder is as the installer made it (`IsAdministratorsFolder`): a user can create the folder, or a link in its place, when it is missing. Having checked it, the DLL keeps the folder open for as long as it is loaded (it never unloads), so the folder cannot be renamed or deleted and another put in its place; the installer can still work on it because it stops the camera services first. Both camera services (`FrameServer` as LOCAL SERVICE, `FrameServerMonitor` as SYSTEM) write to the same file, which is why the logger does not keep it open.
+- The receiver thread is stopped by a flag every one of its socket calls looks at; its socket is closed from outside only if it has not ended by itself after 200 ms.
+- `Start` refuses a media type whose size is not in `kVideoSizes`, before anything is stored: every buffer is made for the size in the type.
+
+## Rules for the VM app
+
+`cameratunnel-guest.exe` is often started from a download folder and, for Install and Remove, runs with administrator rights. A standard user or a low-privilege program in the VM must not be able to use it to gain rights. The details are in the comments of [guest/app/setup.h](guest/app/setup.h); the rules:
+
+- The manifest is `asInvoker`. Only `--install` and `--uninstall` run elevated; the window starts its own file with the `runas` verb and fixed switches, waits, and reads the result from the exit code (`SetupResult` in `setup.h`).
+- Windows DLLs load from the system folder only: `/DEPENDENTLOADFLAG:0x800` on the linker and `SetDefaultDllDirectories` as the first statement of `wWinMain`. Do not add a library that breaks this. The check: copy the program to a scratch folder, put copies of system DLLs beside it (`version.dll`, `dwmapi.dll`, `gdiplus.dll`, ...), start it with `--demo live` and look at where its loaded modules come from.
+- Folders come from `SHGetKnownFolderPath`, never from environment variables or the current folder.
+- The installer installs its embedded DLL and a copy of itself, made from its own file held open (`HoldOwnProgramFile`), never by path again.
+- `%ProgramData%\CameraTunnel` is not trusted as found: any user can create it first. A link is removed, never followed. A folder is kept only if it is as this installer makes it (`IsAdministratorsFolder`: owned by Administrators or SYSTEM, with a protected access list in which only SYSTEM, Administrators and LOCAL SERVICE may change anything); any other, version 1.0's included, is moved aside, never entered and never put right in place. Links and log files of other owners inside a kept folder are removed. See `PrepareDataFolder`.
+- Nothing is deleted by pattern outside the install folder, and no folder is deleted recursively: only files the installer knows by name.
+- Every path written to the registry as a command line is quoted. Services are stopped through the service API by fixed name.
+- "Above the desktop" means `RunsAboveDesktop()` (`common/desktop_rights.h`): the copy has rights Explorer has not. That, and not "has administrator rights", decides the next three rules: with User Account Control off everything in the session has administrator rights, and the app must behave as usual there. The plain test (`IsElevated`) only decides whether a copy does the install work itself or asks for the rights.
+- A copy above the desktop does not start other programs with its rights: the tray icon, the window and the Camera app are started through Explorer (`StartFromDesktop`). Before it asks Explorer for anything it switches COM to the strong unmarshalling policy (`PrepareDesktopStarts`); if that fails it starts nothing. In the installer this comes after the Media Foundation work, never before.
+- A window that already has administrator rights gets no prompt when it starts the installer: Windows runs whatever file is at its path. So, whenever it has them or runs above the desktop, it holds its own file open (`HoldOwnProgramFile`) across that start (`RunElevatedAndWait`).
+- A copy above the desktop signals nothing in the session: not the tray icon's quit event, and it never asks another window to close. The one thing it sends is the "come to the front" message to an open window. `--tray` above the desktop ends at once: the icon is never run that way.
+- The tray icon and the window are single-instance per session through named objects (`paths.h`). Another program can take those names; that may only ever be a nuisance, so nothing with rights depends on them.
+- What the host answers on the status channel is only printed: never used as a size, an index or a divisor.
+- Sign-in start: one all-users entry (`HKLM\...\Run`, value "Camera Tunnel", `"<exe>" --tray --signin`), plus a per-user switch (`HKCU\Software\CameraTunnel`, `TrayAtSignIn`) and Windows' own Startup apps switch. None of them affects the camera.
+- All wording is in `guest/app/text.cpp` and follows the mockup.
+
+## Rules for the host program's control parts
+
+- The control pipe accepts the signed-in user only (and, by its integrity label, not that user's low-integrity programs), no remote clients, one instance, with the first-instance flag. If the name is taken the pipe's thread tries again every 5 seconds, and meanwhile the tray icon starts no panel (`Engine::PanelReachable`). One exchange per connection, a command line of at most 512 bytes. A camera name from the pipe or the registry is matched against the enumerated list, never used as a path or a command.
+- The panel opens the pipe with `PipeOptions.CurrentUserOnly` and impersonation level Identification, so it checks the pipe's owner before sending anything. It then checks that the process serving the pipe is the host program one folder up from the panel, compared as files, and that this process runs at the panel's own integrity level or above (`HostProgram.Serves`). So a panel talks only to the host program it was built or installed with, started the ordinary way; another program of the same user at the same level could still stand in for it, which is that user's own business.
+- The stop event (`Local\CameraTunnelHostStop`) is used only if this copy created it; one that already exists is another program's, and the copy then runs with an unnamed one (`--stop` cannot reach it, the menu's Quit can).
+- The host program does not run above the desktop (`RunsAboveDesktop()`; "Run as administrator", an administrator prompt): it says so in a message box and ends with exit code 5, before it opens its log, for every switch. It is a per-user program, and with more rights its log, the panel and the log viewer would be a way up for the user's other programs.
+- The panel's "Start when I sign in" switch is saved (`StartAtSignIn` in `HKCU\Software\CameraTunnel`) as well as acted on, so that `--install` does not put back an entry the user removed with it.
+- The state stays Live for 10 seconds after every stream, marked `recent` (the camera is closed; decided by the user on 2026-12-17), so that a VM program taking a picture now and then cannot do it between two looks at the icon. The VM is told Ready at once. While paused with the camera not closed yet (a stream that has not ended because the driver does not let go, or a camera that was being opened at that moment) the state is Live, not Paused, because the camera is or may be open; the VM is told Paused. The video server tells `HostStatus` every step of a request that reaches the camera (`CameraOpening`, then `StreamStarted` as soon as it is open and `StreamEnded` only once it is closed, or `CameraProblem` / `CameraNotOpened`), so every time the camera was on shows, also when nothing was sent.
+- Windows DLLs load from the system folder only (`/DEPENDENTLOADFLAG:0x800` on the linker), as in the VM app.
+- Programs are started by full path next to the host program's own file, never through the search path or a shell string. The one exception is Open log: the log file, by its full path, is handed to the shell and opens in whatever is registered for `.log`.
+- Pause closes the camera; it does not just hide the picture. It is remembered across restarts.
+- Each notification is shown once per episode, never once per retry: an episode ends when the VM has not asked for the camera for 10 seconds.
+- Status listener (`host/vmstatus`): one thread owns every socket, stopping sets a flag and joins, and every wait on a VM connection has a time limit. Video server (`host/server`): the accept thread owns the listening socket the same way and looks at the running session twice a second. A session's socket calls block, but each has a limit (2 seconds for the request, 5 for a send): past it the accept thread ends the session, so a VM that asks for the stream and stops reading loses it, and the camera closes. A session is ended by a flag and, if it is still blocked after half a second, by closing its socket from outside (the rules are in `host/server.h`). That closing a socket releases a blocked send on a VMCI socket has not been seen in the VM yet: `status-test.exe stall` is the check.
+- Logs hold no frames. Paths under the user's profile are written to the host log as `%LOCALAPPDATA%\...` or `%USERPROFILE%\...` (`PathForLog`), because the real ones contain the account name; log a path no other way. Camera names are logged as they are. Still read a log before pasting it into a committed file, a commit message or a public issue.
 
 ## Testing
 
@@ -80,9 +159,21 @@ Nothing can be tested end to end from the host alone. The guest half runs inside
 - Hand files to the VM by putting them in `E:\Projects\Camera Tunnel\` on the host (the user chose this folder on 2026-12-16; do not use `F:\camera-tunnel\` any more). Drive E is shared folder E in the VM, but the user copies the folder into the VM by hand, so tell them when its contents change.
 - The user runs anything inside the VM and reports the output. Give exact commands, and say when admin is needed.
 - Guest DLL on the host: `build\bin\Release\source-test.exe [seconds] [typeIndex] [--allocator]`. The host cannot reach its own VMCI listener, so this only exercises the placeholder path.
-- The guest DLL logs to `C:\ProgramData\CameraTunnel\guest.log` in the VM; ask the user for it when something fails there.
+- The guest DLL logs to `C:\ProgramData\CameraTunnel\guest.log` in the VM and the installer to `setup.log` beside it; ask the user for them when something fails there.
+- The VM needs one file, `build\bin\Release\cameratunnel-guest.exe`. The user copies it into the VM (not run from the shared folder: the installer refuses a network path), double-clicks it and presses Install.
+- **Never install the virtual camera on the host.** Do not press Install or Remove in the VM app's window on the host, and do not run `cameratunnel-guest.exe --install` or `--uninstall` there except with `--from-window` from a shell that is not elevated (it then ends with exit code 102). Confirm that first: `whoami /groups` must show "Medium Mandatory Level". In an elevated shell the same command installs or removes for real, with no prompt, so do not run it there at all. Never raise a UAC prompt in a test.
+- VM app on the host, without installing anything:
+  - `guest-app-test.exe text` (wording of every state), `setup <scratch folder>` (install, update and remove against a scratch folder and a scratch registry key), `datafolder <folder>`, `embedded <exe> <dll>`, `ownfile <other exe> <scratch file>`, `desktopstart <exe> [switches]`, `strictstart <exe> [switches]` (the same after Media Foundation work and with the strong unmarshalling policy, as an elevated copy does it), `state [--strict]` (what this machine has installed, read only), `adminfolder <folder>`, `samefile <path> <path>`.
+  - `cameratunnel-guest.exe --demo <state> [--theme dark|light]` shows the window in a made-up state without taking the focus: idle, live, paused, problem, hostoff, noreply, version, notinstalled, incomplete, older, checking.
+  - The real window and tray icon can be started on the host: they show "Not installed" and "Not running". The window takes the keyboard focus; say so before a test run that opens it.
+  - Everything that needs administrator rights (services, adding and removing the camera, the log folder's owner and rights) can only be seen in the VM.
+- Status channel: `status-test.exe selftest` checks both ends over a local socket pair with no VM, and what the host program reports as a stream comes and goes, the 10-second Live hold included (it takes about 15 seconds). In the VM, `status-test.exe` prints the host program's state, `status-test.exe all` also plays a misbehaving VM, and `status-test.exe stall` plays one that asks for the video stream and stops reading (the host must cut it off; it turns the camera on for about 15 seconds). Camera apps in the VM must be closed for it: the camera's own connection would replace the test's, and the test then says "NOT SHOWN" instead of PASS.
+- A panel talks only to the host program one folder up from it. The panel in the build folder shows "Not running" while only the installed host program runs, and the other way round.
+- Control pipe from PowerShell: open `\\.\pipe\CameraTunnelHost`, send one line (`get`, `cameras`, `pause 0|1`, `camera <name>`, `notify 0|1`, `autostart 0|1`, `quit`), read `key=value` lines up to an empty line. The pipe reaches whichever copy is running, including the user's installed one, and pause, camera and the two switches are saved to their real settings: read the state with `get` first, never send `pause 0` when it was paused, and put back anything a test changed.
+- Panel: `CameraTunnel.Panel.exe --stay` keeps it open for a picture. It takes the focus when it opens, and a stray panel blocks later tests, so check none is left running.
+- Windows PowerShell's UI Automation reports standard Win32 controls as panes; tell them apart by class name (`Static`, `Button`). Made-up key presses (`keybd_event`) are not delivered on this machine; post `WM_KEYDOWN`/`WM_KEYUP` to the window instead.
 - Host side alone: `cameratunnel-host.exe --selftest [WxH]` captures for 3 s, logs the camera's size, fps, the gaps between frames and the time per frame, and saves `%LOCALAPPDATA%\CameraTunnel\selftest-WxH.bmp` (converted back from NV12, so it shows what the VM receives). Default size 1920x1080. After changing capture or conversion code, run it at every size the guest advertises, not just the default: apps in the VM ask for 1280x720 and 640x360. The log is `%LOCALAPPDATA%\CameraTunnel\host.log`.
-- The host program is installed for the user at `%LOCALAPPDATA%\Programs\Camera Tunnel\cameratunnel-host.exe` and starts at logon through the HKCU Run entry "Camera Tunnel Host". After changing host code, rebuild and run `build\bin\Release\cameratunnel-host.exe --install`: it stops the running copy, replaces it and restarts it. `--uninstall` undoes it.
+- The host program is installed for the user at `%LOCALAPPDATA%\Programs\Camera Tunnel\cameratunnel-host.exe` and starts at logon through the HKCU Run entry "Camera Tunnel Host". After changing host code, rebuild and run `build\bin\Release\cameratunnel-host.exe --install`: it stops the running copy, replaces it and the `panel\` folder beside it, and restarts it. `--uninstall` undoes it and deletes the saved settings. Installing is the user's call: ask first, and before swapping a running copy check in the host log that the VM is not using the camera.
 - A host exe running from the build folder is locked and cannot be relinked: stop it first (`cameratunnel-host.exe --stop`).
 
 ## This machine

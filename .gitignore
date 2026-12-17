@@ -8,3 +8,4 @@ CMakeUserPresets.json
 # Runtime artefacts
 *.log
 *.bmp
+*.nv12

@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera Tunnel UI mockup</title>
+<meta name="claude:search" content="An interactive mockup of the Camera Tunnel user interface for Windows. Pick a situation such as idle, live, paused or camera problem and the tray icons, host panel, menus, notifications and the setup window for the virtual machine change together, in a light or dark theme. Signed off as the specification for the real programs. Also called a UI prototype or wireframe.">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    background: var(--page);
+    color: var(--text);
+    --dot-green: #2db84d;
+    --dot-amber: #f5a300;
+    --dot-red: #e5484d;
+    --dot-grey: #8a8a8a;
+  }
+  body[data-theme="light"] {
+    --page: #e9edf2;
+    --card: #ffffff;
+    --stroke: rgba(0, 0, 0, .09);
+    --text: rgba(0, 0, 0, .9);
+    --text2: rgba(0, 0, 0, .62);
+    --text3: rgba(0, 0, 0, .46);
+    --accent: #005fb8;
+    --on-accent: #ffffff;
+    --ctl: rgba(255, 255, 255, .75);
+    --ctl-stroke: rgba(0, 0, 0, .14);
+    --ctl-stroke-strong: rgba(0, 0, 0, .45);
+    --hover: rgba(0, 0, 0, .05);
+    --taskbar: #f3f3f3;
+    --flyout: #f9f9f9;
+    --window: #f3f3f3;
+    --titlebar: #ffffff;
+    --native-btn: #fdfdfd;
+    --native-btn-stroke: #d0d0d0;
+    --shadow: 0 8px 28px rgba(0, 0, 0, .2), 0 0 1px rgba(0, 0, 0, .25);
+    --green: #0f7b0f;  --green-bg: #dff6dd;
+    --amber: #8a5300;  --amber-bg: #fff4ce;
+    --red: #c42b1c;    --red-bg: #fde7e9;
+    --grey: #5c5c5c;   --grey-bg: rgba(0, 0, 0, .07);
+    --tile: #eeeeee;
+  }
+  body[data-theme="dark"] {
+    --page: #15171a;
+    --card: #24262a;
+    --stroke: rgba(255, 255, 255, .1);
+    --text: #ffffff;
+    --text2: rgba(255, 255, 255, .78);
+    --text3: rgba(255, 255, 255, .55);
+    --accent: #60cdff;
+    --on-accent: #000000;
+    --ctl: rgba(255, 255, 255, .07);
+    --ctl-stroke: rgba(255, 255, 255, .11);
+    --ctl-stroke-strong: rgba(255, 255, 255, .6);
+    --hover: rgba(255, 255, 255, .07);
+    --taskbar: #1c1c1c;
+    --flyout: #2c2c2c;
+    --window: #202020;
+    --titlebar: #1f1f1f;
+    --native-btn: #333333;
+    --native-btn-stroke: #4a4a4a;
+    --shadow: 0 8px 28px rgba(0, 0, 0, .55), 0 0 1px rgba(255, 255, 255, .25);
+    --green: #6ccb5f;  --green-bg: #2a3b22;
+    --amber: #fce100;  --amber-bg: #433519;
+    --red: #ff99a4;    --red-bg: #442726;
+    --grey: #c8c8c8;   --grey-bg: rgba(255, 255, 255, .09);
+    --tile: #36383c;
+  }
+
+  /* ---------- page chrome ---------- */
+  header.bar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--card);
+    border-bottom: 1px solid var(--stroke);
+    padding: 12px 24px;
+    display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center;
+  }
+  header.bar h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  .group { display: flex; align-items: center; gap: 8px; }
+  .group > span { color: var(--text2); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--ctl-stroke); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: 13px; color: var(--text); background: transparent;
+    border: 0; border-right: 1px solid var(--ctl-stroke); padding: 5px 11px; cursor: pointer;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--hover); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+  .lead { color: var(--text2); margin: 0 0 18px; max-width: 78ch; }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 980px) { .columns { grid-template-columns: 1fr; } }
+  section.side { background: var(--card); border: 1px solid var(--stroke); border-radius: 10px; padding: 18px 20px 22px; }
+  section.side > h2 { margin: 0 0 2px; font-size: 18px; font-weight: 600; }
+  section.side > p { margin: 0 0 6px; color: var(--text2); }
+  .exhibit { margin-top: 22px; }
+  .exhibit h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); }
+  .exhibit .what { margin: 2px 0 10px; color: var(--text3); font-size: 13px; }
+  .stage { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .stage.left { align-items: flex-start; }
+  .note { color: var(--text3); font-size: 12px; font-style: italic; }
+  .wide { margin-top: 24px; }
+
+  /* ---------- status colours ---------- */
+  .tone-green { --tone: var(--green); --tone-bg: var(--green-bg); --tone-dot: var(--dot-green); }
+  .tone-amber { --tone: var(--amber); --tone-bg: var(--amber-bg); --tone-dot: var(--dot-amber); }
+  .tone-red   { --tone: var(--red);   --tone-bg: var(--red-bg);   --tone-dot: var(--dot-red); }
+  .tone-grey  { --tone: var(--grey);  --tone-bg: var(--grey-bg);  --tone-dot: var(--dot-grey); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tone-dot); flex: none; display: inline-block; }
+
+  /* ---------- taskbar ---------- */
+  .taskbar {
+    width: 100%; height: 48px; background: var(--taskbar); border: 1px solid var(--stroke);
+    border-radius: 8px; display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 10px; gap: 2px; --knock: var(--taskbar);
+  }
+  .tb-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 4px; color: var(--text); }
+  .tb-icon.dim { color: var(--text3); }
+  .tb-icon.ours { background: var(--hover); outline: 1px solid var(--stroke); }
+  .tb-clock { font-size: 12px; line-height: 1.25; text-align: right; padding: 0 8px; color: var(--text); }
+  .tooltip {
+    background: var(--flyout); border: 1px solid var(--stroke); border-radius: 4px;
+    padding: 5px 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); margin-right: 96px;
+  }
+  .tb-gap { width: 32px; height: 32px; border: 1px dashed var(--ctl-stroke); border-radius: 4px; }
+
+  /* ---------- host panel (WinUI look) ---------- */
+  .panel {
+    width: 340px; background: var(--flyout); border: 1px solid var(--stroke); border-radius: 8px;
+    box-shadow: var(--shadow); padding: 16px;
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .panel-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    color: var(--tone); background: var(--tone-bg); border-radius: 999px; padding: 3px 10px 3px 8px;
+  }
+  .panel-line { margin: 10px 0 0; }
+  .panel-sub { margin: 2px 0 0; color: var(--text2); font-size: 12px; min-height: 17px; }
+  .field-label { display: block; margin: 16px 0 4px; font-size: 12px; color: var(--text2); }
+  .combo {
+    display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 10px 0 11px;
+    background: var(--ctl); border: 1px solid var(--ctl-stroke); border-bottom-color: var(--ctl-stroke-strong);
+    border-radius: 4px; cursor: pointer; position: relative;
+  }
+  .combo svg { color: var(--text2); }
+  .combo-list {
+    position: absolute; left: -1px; right: -1px; top: 34px; z-index: 5; background: var(--flyout);
+    border: 1px solid var(--stroke); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; display: none;
+  }
+  .combo.open .combo-list { display: block; }
+  .combo-item { padding: 6px 8px 6px 12px; border-radius: 4px; position: relative; }
+  .combo-item:hover { background: var(--hover); }
+  .combo-item.sel { background: var(--hover); }
+  .combo-item.sel::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent);
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; height: 36px; }
+  .rows { margin-top: 12px; }
+  .toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; color: var(--text); }
+  .switch {
+    width: 40px; height: 20px; border-radius: 10px; border: 1px solid var(--ctl-stroke-strong);
+    position: relative; flex: none; transition: background .12s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--text2); transition: left .12s;
+  }
+  .toggle[aria-checked="true"] .switch { background: var(--accent); border-color: var(--accent); }
+  .toggle[aria-checked="true"] .switch::after { left: 23px; background: var(--on-accent); }
+  .btns { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    font: inherit; color: var(--text); background: var(--ctl); border: 1px solid var(--ctl-stroke);
+    border-bottom-color: var(--ctl-stroke-strong); border-radius: 4px; height: 32px; padding: 0 14px; cursor: pointer; flex: 1;
+  }
+  .btn:hover { filter: brightness(.97); }
+  .btn.accent { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn.quiet { flex: none; }
+
+  /* ---------- menus ---------- */
+  .menu {
+    width: 250px; background: var(--flyout); border: 1px solid var(--stroke); border-radius: 8px;
+    box-shadow: var(--shadow); padding: 4px;
+  }
+  .menu-item { height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border-radius: 4px; }
+  .menu-item:hover { background: var(--hover); }
+  .menu-item.status { color: var(--text2); font-size: 13px; }
+  .menu-item.status:hover { background: none; }
+  .menu-item.default { font-weight: 600; }
+  .menu-sep { height: 1px; background: var(--stroke); margin: 4px 0; }
+
+  /* ---------- notification ---------- */
+  .toast {
+    width: 360px; background: var(--flyout); border: 1px solid var(--stroke); border-radius: 8px;
+    box-shadow: var(--shadow); padding: 12px 14px 14px; --knock: var(--flyout);
+  }
+  .toast-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); }
+  .toast-head .x { margin-left: auto; letter-spacing: .25em; }
+  .toast-title { font-weight: 600; margin-top: 8px; }
+  .toast-body { color: var(--text2); margin-top: 2px; }
+  .dimmed { opacity: .45; }
+  .toasts { display: flex; flex-direction: column; gap: 14px; }
+  .toast-when { font-size: 12px; color: var(--text2); margin: 0 0 5px 2px; }
+
+  /* ---------- VM window (native look) ---------- */
+  .window {
+    width: 430px; background: var(--window); border: 1px solid var(--ctl-stroke); border-radius: 8px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .titlebar {
+    height: 32px; background: var(--titlebar); display: flex; align-items: center; padding-left: 10px;
+    gap: 8px; font-size: 12px; --knock: var(--titlebar);
+  }
+  .titlebar .close { margin-left: auto; width: 46px; height: 32px; display: grid; place-items: center; color: var(--text2); }
+  .win-body { padding: 16px 18px 18px; }
+  .win-heading { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .status-row { display: grid; grid-template-columns: 14px 128px 1fr; align-items: baseline; gap: 6px; padding: 5px 0; }
+  .status-row .dot { align-self: center; }
+  .status-row .k { color: var(--text2); }
+  .status-row .v { color: var(--tone); font-weight: 600; }
+  .hint {
+    margin: 12px 0 0; padding: 8px 10px; border-radius: 4px; background: var(--tone-bg); color: var(--text);
+    font-size: 13px; border-left: 3px solid var(--tone-dot);
+  }
+  .nbtns { display: flex; gap: 8px; margin-top: 14px; }
+  .nbtn {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--native-btn);
+    border: 1px solid var(--native-btn-stroke); border-radius: 4px; height: 30px; padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 7px; cursor: default;
+  }
+  .nbtn.primary { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .nbtn[disabled] { opacity: .45; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; }
+  .box {
+    width: 14px; height: 14px; border: 1px solid var(--ctl-stroke-strong); border-radius: 3px; display: grid;
+    place-items: center; background: var(--native-btn);
+  }
+  .box.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  /* ---------- icon sheet ---------- */
+  .icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 12px; }
+  .icon-card { border: 1px solid var(--stroke); border-radius: 8px; padding: 12px; }
+  .icon-card h4 { margin: 0 0 8px; font-size: 13px; }
+  .icon-card .big { display: flex; align-items: center; justify-content: space-around; height: 128px; border-radius: 6px; background: var(--tile); --knock: var(--tile); }
+  .icon-card figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
+  .icon-card figcaption { font-size: 12px; color: var(--text2); }
+  .size-label { font-size: 12px; color: var(--text2); margin-top: 10px; }
+  .sizes { display: flex; gap: 8px; margin-top: 4px; }
+  .tile { flex: 1; border-radius: 6px; padding: 8px 4px; display: flex; align-items: center; justify-content: space-around; }
+  .tile.on-dark { background: #1c1c1c; color: #ffffff; --knock: #1c1c1c; }
+  .tile.on-light { background: #f3f3f3; color: #1a1a1a; --knock: #f3f3f3; border: 1px solid rgba(0, 0, 0, .08); }
+  ul.plain { margin: 8px 0 0; padding-left: 20px; color: var(--text2); }
+  ul.plain li { margin: 4px 0; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+</style>
+</head>
+<body data-theme="light">
+
+<header class="bar">
+  <h1>Camera Tunnel UI mockup</h1>
+  <div class="group"><span>Situation</span><div class="seg" id="seg-scenario"></div></div>
+  <div class="group"><span>Windows theme</span><div class="seg" id="seg-theme"></div></div>
+</header>
+
+<main>
+  <p class="lead">
+    Pick a situation above and both sides change together. Everything written inside the mocked windows,
+    menus, tooltips and notifications is the wording the real programs would use. This page imitates the
+    Windows 11 look; the real controls will differ a little. The Pause button, the switches and the camera
+    list on the host panel are clickable.
+  </p>
+
+  <div class="columns">
+    <section class="side" id="host">
+      <h2>Host PC</h2>
+      <p>The always-running program, its tray icon and its panel.</p>
+
+      <div class="exhibit">
+        <h3>Tray icon and tooltip</h3>
+        <p class="what">Next to the clock. Hovering shows the tooltip.</p>
+        <div class="stage" id="host-tray"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Panel</h3>
+        <p class="what" id="host-panel-what"></p>
+        <div class="stage" id="host-panel"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Right-click menu</h3>
+        <p class="what">Right-click the tray icon. Works even if the panel is missing.</p>
+        <div class="stage" id="host-menu"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Notifications</h3>
+        <p class="what" id="host-toast-what"></p>
+        <div class="stage" id="host-toast"></div>
+      </div>
+    </section>
+
+    <section class="side" id="vm">
+      <h2>Inside the VM</h2>
+      <p>One file, <code>cameratunnel-guest.exe</code>: the setup window and the VM's tray icon.</p>
+
+      <div class="exhibit">
+        <h3>Tray icon and tooltip</h3>
+        <p class="what">Starts by itself after the one-time install and at every sign-in. The camera works without it.</p>
+        <div class="stage" id="vm-tray"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Setup and status window</h3>
+        <p class="what">Double-click the file, or left-click the VM tray icon. Buttons with a shield ask for administrator approval.</p>
+        <div class="stage" id="vm-window"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Right-click menu</h3>
+        <p class="what">Right-click the VM tray icon.</p>
+        <div class="stage" id="vm-menu"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="side wide">
+    <h2>Icon design</h2>
+    <p>
+      Chosen design: a plain outline that Windows shows white on a dark taskbar and dark on a light one, with
+      a coloured dot for the state. The host icon is a camera (where the picture comes from) and the VM icon
+      is a screen (where it arrives), so the two can be told apart when both taskbars are on screen. Each is
+      shown large, then at the sizes Windows really uses (16, 20, 24 and 32 pixels) on a dark and a light taskbar.
+    </p>
+    <div class="icons" id="icon-sheet"></div>
+  </section>
+
+  <section class="side wide">
+    <h2>Signed off on 2026-12-16</h2>
+    <p>This page is now the specification for layout, wording, states and icons. What was decided:</p>
+    <ul class="plain">
+      <li><b>Icon:</b> the camera design, with a camera for the host and a screen for the VM.</li>
+      <li><b>Colours:</b> no dot = ready, green = live, amber with a slash = paused, red = needs attention.</li>
+      <li><b>Labels:</b> “Start when I sign in” and “Show the tray icon when I sign in” stay as written.</li>
+      <li><b>Host panel:</b> Pause and Open log only. Quit is in the right-click menu, not in the panel.</li>
+      <li><b>Notifications:</b> three kinds: the VM started using the camera, the VM asked while paused, and the camera cannot be opened. One switch in the panel turns all of them off.</li>
+      <li><b>VM window:</b> three status lines and a coloured advice line, as shown.</li>
+      <li><b>One install in the VM is enough:</b> installing once adds the camera permanently and sets the VM tray icon to start by itself at every sign-in. Nothing has to be run again after a VM restart.</li>
+    </ul>
+    <p class="note" style="margin-top:12px">
+      Tip: the page address carries the view (situation and theme), for example <code>#paused-dark</code>, so a link opens the same view.
+    </p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var CAMERAS = ["Camera (NVIDIA Broadcast)", "HIK 2K Camera", "OBS Virtual Camera"];
+  var view = { s: "live", t: "light", camera: 0, autostart: true, notify: true, vmTray: true, comboOpen: false };
+
+  // One entry per situation. Text here is the proposed wording for the real programs.
+  var SITUATIONS = {
+    idle: {
+      label: "Idle",
+      host: { tone: "grey", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
+              line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
+      vm: { tone: "grey", tip: "Camera Tunnel (VM): ready", menu: "Ready",
+            rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
+                   ["green", "Host program", "Running"],
+                   ["grey", "Camera stream", "Idle"]],
+            hint: null }
+    },
+    live: {
+      label: "Live",
+      host: { tone: "green", badge: "Live", tip: "Camera Tunnel: live, 1280x720 at 29 fps",
+              line: "Sending 1280x720 at 29 fps to the VM.", sub: "Camera delivers 1920x1080. Live for 12 min.",
+              menu: "Live: 1280x720 at 29 fps" },
+      vm: { tone: "green", tip: "Camera Tunnel (VM): live, 1280x720 at 29 fps", menu: "Live: 1280x720 at 29 fps",
+            rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
+                   ["green", "Host program", "Running"],
+                   ["green", "Camera stream", "Live, 1280x720 at 29 fps"]],
+            hint: null }
+    },
+    paused: {
+      label: "Paused",
+      host: { tone: "amber", badge: "Paused", tip: "Camera Tunnel: paused",
+              line: "Paused. The camera is off.", sub: "Apps in the VM see a dark picture until you resume.",
+              menu: "Paused" },
+      vm: { tone: "amber", tip: "Camera Tunnel (VM): paused on the host", menu: "Paused on the host",
+            rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
+                   ["amber", "Host program", "Paused"],
+                   ["amber", "Camera stream", "Paused on the host"]],
+            hint: ["amber", "The camera is paused on the host PC. Resume it there from the Camera Tunnel icon next to the clock."] }
+    },
+    problem: {
+      label: "Camera problem",
+      host: { tone: "red", badge: "Problem", tip: "Camera Tunnel: cannot open the camera",
+              line: "Cannot open “Camera (NVIDIA Broadcast)”.", sub: "Is NVIDIA Broadcast running? Retrying every second.",
+              menu: "Cannot open the camera" },
+      vm: { tone: "red", tip: "Camera Tunnel (VM): the host cannot open its camera", menu: "The host cannot open its camera",
+            rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
+                   ["red", "Host program", "Cannot open its camera"],
+                   ["grey", "Camera stream", "Waiting for the host camera"]],
+            hint: ["red", "On the host PC, check that NVIDIA Broadcast is running. The picture returns by itself."] }
+    },
+    hostoff: {
+      label: "Host not running",
+      host: null,
+      vm: { tone: "red", tip: "Camera Tunnel (VM): the host program is not running", menu: "The host program is not running",
+            rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
+                   ["red", "Host program", "Not running"],
+                   ["grey", "Camera stream", "No connection to the host"]],
+            hint: ["red", "Start Camera Tunnel on the host PC. It normally starts by itself when you sign in there."] }
+    },
+    notinstalled: {
+      label: "Not installed in VM",
+      host: { tone: "grey", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
+              line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
+      vm: { tone: null, tip: null, menu: null,
+            rows: [["red", "Camera in this VM", "Not installed"],
+                   ["green", "Host program", "Running"],
+                   ["grey", "Camera stream", "Not available until installed"]],
+            hint: ["grey", "Press Install to add the camera “NVIDIA Broadcast (Host)” to this VM. You only need to do this once."] }
+    }
+  };
+
+  function esc(text) {
+    return String(text).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  var DOT = { green: "var(--dot-green)", amber: "var(--dot-amber)", red: "var(--dot-red)", grey: "var(--dot-grey)" };
+
+  // The tray icon (design A, chosen by the user on 2026-12-16): a plain outline that follows the
+  // taskbar colour, with the state as a coloured dot. The two ends have different shapes so they
+  // can be told apart when both taskbars are on screen: the host is a camera (where the picture
+  // comes from), the VM is a screen (where it arrives). Ready has no dot; paused adds a slash.
+  function icon(tone, size, side) {
+    var svg = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none" aria-hidden="true">';
+    if (side === "vm") {
+      svg += '<rect x="1.6" y="2.4" width="12.8" height="8.8" rx="1.6" stroke="currentColor" stroke-width="1.2"/>' +
+             '<path d="M8 11.2v2.3M5.2 13.8h5.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>' +
+             '<circle cx="8" cy="6.8" r="1.9" stroke="currentColor" stroke-width="1.1"/>';
+    } else {
+      svg += '<rect x="1.1" y="4.1" width="9.3" height="7.8" rx="1.8" stroke="currentColor" stroke-width="1.2"/>' +
+             '<path d="M10.4 7.1l4.1-2.2v6.2l-4.1-2.2" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>';
+    }
+    if (tone === "amber") {
+      svg += '<path d="M1.6 13.9L12.6 2.4" stroke="var(--knock)" stroke-width="3"/>' +
+             '<path d="M1.6 13.9L12.6 2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>';
+    }
+    if (tone !== "grey") {
+      svg += '<circle cx="12.4" cy="12.4" r="3.5" fill="var(--knock)"/>' +
+             '<circle cx="12.4" cy="12.4" r="2.6" fill="' + DOT[tone] + '"/>';
+    }
+    return svg + "</svg>";
+  }
+
+  var GLYPH = {
+    chevronUp: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 7.5L6 4l3.5 3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    chevronDown: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    wifi: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 6.5a8.5 8.5 0 0 1 12 0M4.2 8.8a5.4 5.4 0 0 1 7.6 0M6.4 11a2.3 2.3 0 0 1 3.2 0" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="13" r=".9" fill="currentColor"/></svg>',
+    volume: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 6.2h2.2L8 3.5v9L4.7 9.8H2.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.5 5.8a3.2 3.2 0 0 1 0 4.4M12.3 4a5.7 5.7 0 0 1 0 8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    close: '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1"/></svg>',
+    check: '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.5 5.2l2.4 2.4 4.6-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    shield: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1l5 1.6v3.9c0 3-2.1 5.3-5 6.5z" fill="#f2c811"/><path d="M7 1L2 2.6v3.9c0 3 2.1 5.3 5 6.5z" fill="#2f7fe0"/><path d="M7 1v12" stroke="rgba(0,0,0,.25)" stroke-width=".5"/></svg>'
+  };
+
+  function taskbar(side, tone, tip, emptyNote) {
+    var ours = tone
+      ? '<div class="tb-icon ours" title="' + esc(tip) + '">' + icon(tone, 16, side) + "</div>"
+      : '<div class="tb-gap" title="No Camera Tunnel icon"></div>';
+    var html = "";
+    if (tip) html += '<div class="tooltip">' + esc(tip) + "</div>";
+    html += '<div class="taskbar">' +
+      '<div class="tb-icon dim">' + GLYPH.chevronUp + "</div>" + ours +
+      '<div class="tb-icon dim">' + GLYPH.wifi + '</div><div class="tb-icon dim">' + GLYPH.volume + "</div>" +
+      '<div class="tb-clock">10:52 AM<br>12/16/2026</div></div>';
+    if (emptyNote) html += '<div class="note">' + esc(emptyNote) + "</div>";
+    return html;
+  }
+
+  function toggle(key, label) {
+    var on = view[key];
+    return '<div class="row"><span>' + esc(label) + '</span>' +
+      '<span class="toggle" role="switch" tabindex="0" aria-checked="' + on + '" data-toggle="' + key + '">' +
+      "<span>" + (on ? "On" : "Off") + '</span><span class="switch"></span></span></div>';
+  }
+
+  function hostPanel(host) {
+    if (!host) {
+      return '<div class="panel"><div class="panel-head"><div class="panel-title">Camera Tunnel</div>' +
+        '<span class="badge tone-red"><span class="dot"></span>Not running</span></div>' +
+        '<p class="panel-line">Camera Tunnel is not running.</p>' +
+        '<p class="panel-sub">The VM camera shows a dark picture until it is started.</p>' +
+        '<div class="btns"><button class="btn accent" data-go="idle">Start Camera Tunnel</button></div></div>';
+    }
+    var paused = view.s === "paused";
+    var items = CAMERAS.map(function (name, index) {
+      return '<div class="combo-item' + (index === view.camera ? " sel" : "") + '" data-camera="' + index + '">' + esc(name) + "</div>";
+    }).join("");
+    return '<div class="panel">' +
+      '<div class="panel-head"><div class="panel-title">Camera Tunnel</div>' +
+      '<span class="badge tone-' + host.tone + '"><span class="dot"></span>' + esc(host.badge) + "</span></div>" +
+      '<p class="panel-line">' + esc(host.line.replace("Camera (NVIDIA Broadcast)", CAMERAS[view.camera])) + "</p>" +
+      '<p class="panel-sub">' + esc(host.sub) + "</p>" +
+      '<label class="field-label">Camera to send</label>' +
+      '<div class="combo' + (view.comboOpen ? " open" : "") + '" data-combo="1" tabindex="0">' +
+      "<span>" + esc(CAMERAS[view.camera]) + "</span>" + GLYPH.chevronDown +
+      '<div class="combo-list">' + items + "</div></div>" +
+      '<div class="rows">' + toggle("autostart", "Start when I sign in") + toggle("notify", "Notifications") + "</div>" +
+      '<div class="btns">' +
+      (paused ? '<button class="btn accent" data-go="resume">Resume</button>'
+              : '<button class="btn" data-go="paused">Pause</button>') +
+      '<button class="btn">Open log</button></div></div>';
+  }
+
+  function menu(tone, status, items) {
+    var html = '<div class="menu"><div class="menu-item status tone-' + tone + '"><span class="dot"></span>' + esc(status) + '</div><div class="menu-sep"></div>';
+    items.forEach(function (item) {
+      if (item === "-") html += '<div class="menu-sep"></div>';
+      else html += '<div class="menu-item' + (item.charAt(0) === "*" ? " default" : "") + '">' + esc(item.replace(/^\*/, "")) + "</div>";
+    });
+    return html + "</div>";
+  }
+
+  // The three notifications. Each belongs to one situation and is shown once when it starts.
+  var TOASTS = [
+    { s: "live", tone: "green", when: "When an app in the VM turns the camera on",
+      title: "The VM is using the camera",
+      body: function (camera) { return "An app in the VM turned the camera on. Sending “" + camera + "”."; } },
+    { s: "paused", tone: "amber", when: "When the VM asks for the camera while it is paused",
+      title: "The camera is paused",
+      body: function () { return "The VM asked for the camera, but Camera Tunnel is paused. Apps in the VM see a dark picture until you resume."; } },
+    { s: "problem", tone: "red", when: "When the VM asks for the camera and it cannot be opened",
+      title: "The camera cannot be opened",
+      body: function (camera) { return "The VM asked for the camera, but “" + camera + "” could not be opened. Is NVIDIA Broadcast running?"; } }
+  ];
+
+  function toasts() {
+    return '<div class="toasts">' + TOASTS.map(function (toast) {
+      var shown = view.notify && view.s === toast.s;
+      return '<div' + (shown ? "" : ' class="dimmed"') + '><p class="toast-when">' + esc(toast.when) + "</p>" +
+        '<div class="toast"><div class="toast-head">' + icon(toast.tone, 16, "host") + "<span>Camera Tunnel</span>" +
+        '<span class="x">⋯ ✕</span></div>' +
+        '<div class="toast-title">' + esc(toast.title) + "</div>" +
+        '<div class="toast-body">' + esc(toast.body(CAMERAS[view.camera])) + "</div></div></div>";
+    }).join("") + "</div>";
+  }
+
+  function vmWindow(vm) {
+    var installed = view.s !== "notinstalled";
+    var rows = vm.rows.map(function (row) {
+      return '<div class="status-row tone-' + row[0] + '"><span class="dot"></span><span class="k">' + esc(row[1]) +
+        '</span><span class="v">' + esc(row[2]) + "</span></div>";
+    }).join("");
+    var hint = vm.hint ? '<p class="hint tone-' + vm.hint[0] + '">' + esc(vm.hint[1]) + "</p>" : "";
+    var buttons = installed
+      ? '<button class="nbtn">' + GLYPH.shield + 'Reinstall</button><button class="nbtn">' + GLYPH.shield + "Remove</button>" +
+        '<button class="nbtn" style="margin-left:auto">Open the Camera app</button>'
+      : '<button class="nbtn primary">' + GLYPH.shield + 'Install</button><button class="nbtn" disabled>' + GLYPH.shield + "Remove</button>" +
+        '<button class="nbtn" style="margin-left:auto" disabled>Open the Camera app</button>';
+    var titleTone = vm.tone || "grey";
+    return '<div class="window"><div class="titlebar">' + icon(titleTone, 16, "vm") + "<span>Camera Tunnel</span>" +
+      '<span class="close">' + GLYPH.close + "</span></div>" +
+      '<div class="win-body"><p class="win-heading">Camera “NVIDIA Broadcast (Host)”</p>' + rows + hint +
+      '<div class="nbtns">' + buttons + "</div>" +
+      '<div class="check"><span class="box' + (view.vmTray ? " on" : "") + '">' + (view.vmTray ? GLYPH.check : "") +
+      "</span>Show the tray icon when I sign in</div></div></div>";
+  }
+
+  function iconSheet() {
+    var names = { grey: "Ready (idle)", green: "Live", amber: "Paused", red: "Needs attention" };
+    return ["grey", "green", "amber", "red"].map(function (tone) {
+      function sizes(side) {
+        return [16, 20, 24, 32].map(function (px) { return icon(tone, px, side); }).join("");
+      }
+      function row(side, label) {
+        return '<div class="size-label">' + label + '</div><div class="sizes"><div class="tile on-dark">' + sizes(side) +
+          '</div><div class="tile on-light">' + sizes(side) + "</div></div>";
+      }
+      return '<div class="icon-card"><h4>' + names[tone] + '</h4><div class="big">' +
+        "<figure>" + icon(tone, 72, "host") + "<figcaption>Host PC</figcaption></figure>" +
+        "<figure>" + icon(tone, 72, "vm") + "<figcaption>In the VM</figcaption></figure></div>" +
+        row("host", "Host PC, real sizes") + row("vm", "In the VM, real sizes") + "</div>";
+    }).join("");
+  }
+
+  function segment(id, key, options) {
+    document.getElementById(id).innerHTML = options.map(function (option) {
+      return '<button type="button" data-set="' + key + '" data-value="' + option[0] + '" aria-pressed="' +
+        (view[key] === option[0]) + '">' + esc(option[1]) + "</button>";
+    }).join("");
+  }
+
+  var lastActive = "live";  // where Resume returns to
+
+  function render() {
+    var situation = SITUATIONS[view.s];
+    var host = situation.host;
+    var vm = situation.vm;
+    document.body.setAttribute("data-theme", view.t);
+
+    segment("seg-scenario", "s", Object.keys(SITUATIONS).map(function (key) { return [key, SITUATIONS[key].label]; }));
+    segment("seg-theme", "t", [["light", "Light"], ["dark", "Dark"]]);
+
+    document.getElementById("host-tray").innerHTML = host
+      ? taskbar("host", host.tone, host.tip)
+      : taskbar("host", null, null, "No icon: the host program is not running.");
+    document.getElementById("host-panel-what").textContent = host
+      ? "Left-click the tray icon. Opens above it; closes on Esc or when you click elsewhere."
+      : "What the panel shows if it is opened (from the Start menu) while the program is not running.";
+    document.getElementById("host-panel").innerHTML = hostPanel(host);
+    document.getElementById("host-menu").innerHTML = host
+      ? menu(host.tone, host.menu, ["*Open Camera Tunnel", view.s === "paused" ? "Resume camera" : "Pause camera", "Open log", "-", "Quit"])
+      : '<div class="note">No menu: there is no icon to click.</div>';
+    var hasToast = TOASTS.some(function (toast) { return toast.s === view.s; });
+    document.getElementById("host-toast-what").textContent = !view.notify
+      ? "Notifications are switched off in the panel, so none of these appear (all greyed here)."
+      : hasToast
+        ? "Three kinds. The one for this situation is highlighted. Each is shown once when it starts, not again on every retry. The Notifications switch in the panel turns all of them off."
+        : "Three kinds. None appears in this situation (all greyed here).";
+    document.getElementById("host-toast").innerHTML = toasts();
+
+    document.getElementById("vm-tray").innerHTML = vm.tone
+      ? taskbar("vm", vm.tone, vm.tip)
+      : taskbar("vm", null, null, "No icon yet: it appears once the camera is installed.");
+    document.getElementById("vm-window").innerHTML = vmWindow(vm);
+    document.getElementById("vm-menu").innerHTML = vm.tone
+      ? menu(vm.tone, vm.menu, ["*Open Camera Tunnel", "Open the Camera app", "-", "Exit"])
+      : '<div class="note">No menu: there is no icon to click.</div>';
+
+    document.getElementById("icon-sheet").innerHTML = iconSheet();
+    var wanted = "#" + view.s + "-" + view.t;
+    if (location.hash !== wanted) {
+      try { history.replaceState(null, "", wanted); } catch (error) { /* the address stays as it is */ }
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target.closest("[data-set],[data-go],[data-toggle],[data-camera],[data-combo]");
+    var hadCombo = view.comboOpen;
+    view.comboOpen = false;
+    if (!target) { if (hadCombo) render(); return; }
+    if (target.dataset.set) {
+      view[target.dataset.set] = target.dataset.value;
+      if (target.dataset.set === "s" && view.s !== "paused") lastActive = view.s;
+    } else if (target.dataset.go) {
+      if (target.dataset.go === "resume") view.s = lastActive === "hostoff" ? "idle" : lastActive;
+      else { if (view.s !== "paused" && target.dataset.go === "paused") lastActive = view.s; view.s = target.dataset.go; }
+    } else if (target.dataset.toggle) {
+      view[target.dataset.toggle] = !view[target.dataset.toggle];
+    } else if (target.dataset.camera) {
+      view.camera = Number(target.dataset.camera);
+    } else if (target.dataset.combo) {
+      view.comboOpen = !hadCombo;
+    }
+    render();
+  });
+
+  // The address chooses the view: #situation-theme, e.g. #paused-dark.
+  function readAddress() {
+    var parts = location.hash.replace(/^#/, "").split("-");
+    if (SITUATIONS[parts[0]]) view.s = parts[0];
+    if (parts[1] === "light" || parts[1] === "dark") view.t = parts[1];
+  }
+  window.addEventListener("hashchange", function () {
+    readAddress();
+    if (view.s !== "paused") lastActive = view.s;
+    render();
+  });
+  readAddress();
+  if (view.s !== "paused") lastActive = view.s;
+  render();
+})();
+</script>
+</body>
+</html>

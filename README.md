@@ -4,7 +4,7 @@ Use the host's NVIDIA Broadcast camera inside a VMware Workstation Windows 11 VM
 
 NVIDIA Broadcast needs an NVIDIA GPU, which a VMware guest doesn't have, and VMware Workstation only passes USB cameras through to guests. Camera Tunnel carries the processed picture across: apps in the VM see an ordinary webcam named **NVIDIA Broadcast (Host)**.
 
-**Status:** working. Tested in the VM with the Windows Camera app, Microsoft Teams and Google Meet. See [docs/PLAN.md](docs/PLAN.md) for the design and current state.
+**Status:** the camera itself works. It was tested in the VM with the Windows Camera app, Microsoft Teams and Google Meet. Version 1.1 adds the user interface described below (tray icons, a panel on the host, an installer with a window for the VM). That part has been tested on the host; its test in the VM is still to come. [docs/PLAN.md](docs/PLAN.md) and [docs/PLAN-UI.md](docs/PLAN-UI.md) hold the design and the current state.
 
 ## How it works
 
@@ -14,19 +14,47 @@ Camera (NVIDIA Broadcast)                         Browser, Camera app, ...
         |                                                  ^
 cameratunnel-host.exe  ==== VMCI socket ====>  cameratunnel-guest.dll
 (capture, convert to NV12)   (raw frames)      (virtual camera "NVIDIA Broadcast (Host)")
+        ^
+        |  tray icon, panel                    cameratunnel-guest.exe
+                       <=== VMCI socket ====   (installer, window, tray icon:
+                         (status question)      asks the host what it is doing)
 ```
 
 - The host program reads the Broadcast camera and sends uncompressed frames over VMware's VMCI channel. That channel links host and guest directly: no IP network and no video encoding.
 - The guest component is a Windows 11 virtual camera that plays those frames.
 - The host opens the camera only while something in the VM is using it, so Broadcast idles the rest of the time.
 - If the host program isn't running, the camera in the VM shows a dark grey picture and reconnects by itself once the host is back.
+- The VM app asks the host for its state every two seconds over a second, tiny VMCI connection, so the VM can show whether the tunnel is working. It never touches the video connection.
+
+## What you see
+
+**On the host**, a camera-shaped icon next to the clock:
+
+| Icon | Meaning |
+|---|---|
+| Plain outline | Ready: waiting for the VM to use the camera |
+| Green dot | Live: sending the picture to the VM, or did until a moment ago |
+| Amber dot and a slash | Paused: nothing is sent, the camera is closed |
+| Red dot | The camera cannot be opened (for example NVIDIA Broadcast is closed) |
+
+- Hover over the icon for the state in words.
+- A left click opens a small panel: the state, the camera to use, **Start when I sign in**, **Notifications**, and the buttons **Pause** / **Resume** and **Open log**.
+- A right click opens a menu: the state, **Open Camera Tunnel**, **Pause camera** / **Resume camera**, **Open log** and **Quit**.
+- With notifications on, Windows tells you when the VM starts using the camera, when it asks for the camera while Camera Tunnel is paused, and when the camera cannot be opened. Each is shown once, not once per retry. A stream that restarts within 10 seconds of the VM's last request (for example right after Resume) is not announced again, and nothing is shown while Windows is in Do not disturb, so the tray icon is the indicator to rely on.
+
+The dot stays green for 10 seconds after the VM stops using the camera, and the tooltip and the panel then say "the VM used the camera a moment ago" ("Just used"). The camera is already closed by then. It is kept green on purpose, so that a program in the VM cannot take a picture now and then in the gaps between two looks at the icon.
+
+Pause is a privacy switch: the host closes the camera, and the VM gets the dark grey picture until you resume. It stays paused across restarts of the host program.
+
+**In the VM**, a screen-shaped icon with the same colours (red also means "the host program is not running" or "the camera is not installed"), and a window with three lines: whether the camera is installed in this VM, whether the host program answers, and what the stream is doing. The window has the buttons **Install** (or **Update**), **Remove** and **Open the Camera app**, and the checkbox **Show the tray icon when I sign in**.
 
 ## Requirements
 
 - Host: Windows 11, VMware Workstation, NVIDIA Broadcast.
-- Guest: Windows 11 (build 22000 or later) with VMware Tools installed.
+- Host, for the panel only: the .NET 11 runtime and the Windows App Runtime 2.7. Without them the camera works all the same, and the tray icon's right-click menu still offers Pause, Open log and Quit. Get both from Microsoft (winget, or Microsoft's .NET and Windows App SDK download pages), and check that a downloaded installer is signed by Microsoft before running it. The Windows App Runtime must be at least the version the panel was built with (2.7.2).
+- Guest: Windows 11 (build 22000 or later) with VMware Tools installed. Nothing else: the VM app is a single file with no runtime to install.
 - The physical webcam must stay connected to the host, not passed through to the VM, or Broadcast has no input.
-- Building: Visual Studio 2026 Build Tools with the C++ workload, kept up to date (`winget upgrade --id Microsoft.VisualStudio.BuildTools --exact`).
+- Building: Visual Studio 2026 Build Tools with the C++ workload, and the .NET 11 SDK for the panel. Keep both up to date (`winget upgrade --id Microsoft.VisualStudio.BuildTools --exact`, `winget upgrade --id Microsoft.DotNet.SDK.11 --exact`; both install the update if there is one).
 
 ## Build
 
@@ -35,9 +63,10 @@ CMake ships with the Build Tools but is not on PATH; use a "Developer PowerShell
 ```
 cmake --preset msvc
 cmake --build --preset release
+scripts\build-panel.cmd
 ```
 
-Everything lands in `build\bin\Release\`. The binaries link the C runtime statically, so the VM needs nothing else installed.
+Everything lands in `build\bin\Release\`, the panel in its `panel\` subfolder. The C++ binaries link the C runtime statically. The panel's two NuGet packages are pinned to exact versions with a lock file, and the build fails if they would differ. One more package, `Microsoft.Windows.SDK.NET.Ref`, comes from nuget.org in the version the .NET SDK names and is not covered by the lock file.
 
 ## Install
 
@@ -47,43 +76,61 @@ Everything lands in `build\bin\Release\`. The binaries link the C runtime static
 build\bin\Release\cameratunnel-host.exe --install
 ```
 
-This copies the program to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, sets it to start hidden at logon (it appears as "Camera Tunnel Host" under Startup apps in Task Manager) and starts it.
+This copies the program and the panel to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, sets the program to start when you sign in (it appears as "Camera Tunnel Host" under Startup apps in Task Manager) and starts it. Windows 11 puts a new tray icon in the overflow area (the small arrow next to the clock); drag it out to keep it visible.
 
 **VM:**
 
-1. Copy these four files into the VM, in one folder: `cameratunnel-guest.dll`, `cameratunnel-guest-setup.exe` (both from `build\bin\Release\`), `install-guest.cmd` and `uninstall-guest.cmd` (both from `scripts\`).
-2. Right-click `install-guest.cmd` and choose **Run as administrator**.
+1. Copy `build\bin\Release\cameratunnel-guest.exe` into the VM, for example to the Desktop. It cannot install from a shared or network folder.
+2. Double-click it and press **Install**. Windows asks for administrator approval.
 3. Pick **NVIDIA Broadcast (Host)** as the camera in any app.
 
-The camera stays installed across VM reboots. Nothing has to run at logon in the VM.
+One install is enough. The camera stays installed across VM restarts, and the tray icon starts by itself when you sign in. The camera does not depend on the tray icon: switching the icon off (with the checkbox, or under Settings > Apps > Startup) leaves the camera working. After installing you can delete the copy on the Desktop; the installed copy is in `C:\Program Files\Camera Tunnel\` and opens from the tray icon.
 
 ## Update
 
-- Host: rebuild, then run `cameratunnel-host.exe --install` again. It stops the running copy, replaces it and restarts it.
-- VM: close apps that use the camera, copy the new files in and run `install-guest.cmd` again.
+- Host: rebuild, then run `cameratunnel-host.exe --install` again. It stops the running copy, replaces it and restarts it. Close the panel first. If you switched "Start when I sign in" off in the panel, it stays off.
+- VM: close apps that use the camera, copy the new `cameratunnel-guest.exe` in, start it and press **Update** (or **Reinstall**).
 
 ## Uninstall
 
-- Host: `cameratunnel-host.exe --uninstall` (run it from the build folder so it can delete the installed copy).
-- VM: right-click `uninstall-guest.cmd` and choose **Run as administrator**.
+- Host: `cameratunnel-host.exe --uninstall` (run it from the build folder so it can delete the installed copy). It also deletes the saved settings. It leaves `%LOCALAPPDATA%\CameraTunnel\` (the log and any self-test pictures, which are stills from the camera); delete that folder by hand.
+- VM: open Camera Tunnel from the tray icon and press **Remove**, or remove "Camera Tunnel" under Settings > Apps > Installed apps. A file that is still in use is deleted at the next restart.
 
 ## Troubleshooting
 
 | Symptom in the VM | Likely cause | What to do |
 |---|---|---|
-| Dark grey picture | The host program isn't running, or it can't open the camera | Check that `cameratunnel-host.exe` is running on the host and that NVIDIA Broadcast is open; read the host log |
-| Camera not listed | The install didn't finish, or camera access is off | Run `install-guest.cmd` again as administrator; check Settings > Privacy & security > Camera |
+| Dark grey picture | The host program is paused, isn't running, or can't open the camera | Look at the host's tray icon: amber means paused (press Resume), red means the camera can't be opened (is NVIDIA Broadcast running?), no icon means the program isn't running |
+| Camera not listed | The install didn't finish, or camera access is off | Open the VM app: it says what is missing. Check Settings > Privacy & security > Camera |
 | Picture freezes, then goes grey | The host stopped sending | Read the host log; the camera reconnects once a second |
-| `install-guest.cmd` says copying failed | An app still has the camera open | Close it and run the script again |
+| Picture goes grey for a second after the VM was suspended or frozen | The host ends a stream that nobody has read for about 5 seconds, and closes the camera | Nothing: the camera reconnects by itself |
+| Install says the files could not be put in place, or the log folder could not be prepared | An app still has the camera open | Close it and press Install again |
+| VM app says "Host program: Not running" but the camera works | The host program is older than 1.1 and has no status channel | Update the host program |
+| VM app says "A different version" | Host and VM are from different builds | Update the older side |
+| The host panel does not open | The .NET runtime or the Windows App Runtime is missing or older than the panel | Install them from Microsoft (see Requirements); meanwhile use the icon's right-click menu |
 
 Logs:
 
-- Host: `%LOCALAPPDATA%\CameraTunnel\host.log`
-- VM: `C:\ProgramData\CameraTunnel\guest.log`
+- Host: `%LOCALAPPDATA%\CameraTunnel\host.log` (**Open log** in the panel or the menu)
+- VM camera: `C:\ProgramData\CameraTunnel\guest.log`
+- VM install and remove: `C:\ProgramData\CameraTunnel\setup.log`
 
-Host program options: `--console` (show the log in a window), `--selftest [WxH]` (capture for 3 seconds, report the frame rate and save a frame of that size next to the log; default 1920x1080), `--stop`, `--camera "name"` (use another DirectShow camera).
+Each log is moved to a file of the same name ending in `.old` when it passes 1 MB, so a log and its `.old` together stay near 2 MB.
+
+Host program options: `--install`, `--uninstall`, `--stop`, `--console` (show the log in a window), `--selftest [WxH]` (capture for 3 seconds, report the frame rate and save a frame of that size next to the log; default 1920x1080; one of 1920x1080, 1280x720, 960x540, 640x480, 640x360), `--camera "name"` (use another DirectShow camera for this run).
+
+VM app options: `--install` and `--uninstall` do what the window's buttons do, `--tray` shows only the tray icon.
 
 If VMware ever asks to connect the physical webcam to the VM, decline: the camera has to stay with the host.
+
+## Security notes
+
+- Nothing listens on the network. The host program listens on two VMCI ports (47000 for video, 47001 for status), which only VMs on the same PC can reach. Any program in any VM on that PC, under any account, can ask for the camera or the status. It does not have to go through the virtual camera, so the VM's own camera privacy setting does not limit it. The host's tray icon (green dot) is what shows that the picture is being sent; pause the camera when that matters.
+- What a VM can make the host do is limited to that. It gets one of five picture sizes at 30 frames a second and nothing else; a VM that asks for the stream and then stops reading it is cut off after about 5 seconds and the camera is closed; and whatever it sends, the host log stays near 2 MB.
+- The host program's control channel (used by the panel) is a named pipe that only the signed-in user can open, and not that user's sandboxed (low-integrity) programs. The panel in turn checks that the program at the other end of the pipe is the host program beside it, and not a sandboxed copy of it, before it sends or believes anything.
+- The host program does not run with "Run as administrator" or from an administrator prompt: it shows a message and ends, also for `--install` and `--uninstall`. It is installed per account and needs no more than that account's rights; with more, its log and the programs it starts would be a way for other programs to get them. (Where User Account Control is switched off there is nothing to tell apart, and it runs.)
+- The VM app asks for administrator rights only for Install and Remove. With them it stops the Windows camera services for a moment (a camera in use in the VM is interrupted), puts its two files in `C:\Program Files\Camera Tunnel\`, keeps logs in `C:\ProgramData\CameraTunnel\` (readable by every account in the VM), adds the camera to Windows for all accounts, and writes the registry entries for the camera, the sign-in start (all accounts) and "Installed apps". A file that is still in use is marked for deletion at the next restart. A `C:\ProgramData\CameraTunnel` folder that is not as this installer makes it (made beforehand by someone other than an administrator, or left by version 1.0, whose folder any account could add to) is renamed to `CameraTunnel.untrusted-...` and left there, not used. It holds at most old logs and can be deleted by hand. Without administrator rights, the window only saves the tray-icon checkbox for your own account. The tray icon never runs with administrator rights: started that way it ends at once. The camera writes its log only into a folder that is as the installer made it, keeps that folder open while it is loaded so that it cannot be swapped, and never writes through a link.
+- The binaries are not signed, so Windows shows "Unknown publisher" in the administrator prompt.
 
 ## Limits
 
