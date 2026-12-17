@@ -6,6 +6,8 @@
 #include <winsock2.h>  // before windows.h, as everywhere that sockets are in reach
 #include <windows.h>
 
+#include "common/files.h"  // SameFile, FileVersionNumber
+
 #include <string>
 
 namespace cameratunnel {
@@ -63,9 +65,6 @@ std::wstring SetupLogPath();
 
 bool FileExists(const std::wstring& path);
 bool SamePath(const std::wstring& a, const std::wstring& b);  // by name, ignoring case
-
-// Whether both paths lead to one and the same file, whatever their spelling.
-// False if either cannot be opened.
-bool SameFile(const std::wstring& a, const std::wstring& b);
+// By identity: SameFile() in common/files.h.
 
 }  // namespace cameratunnel

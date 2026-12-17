@@ -4,6 +4,7 @@ add_executable(cameratunnel-host WIN32
     control.cpp
     convert.cpp
     engine.cpp
+    install.cpp
     server.cpp
     settings.cpp
     status.cpp
@@ -13,7 +14,7 @@ add_executable(cameratunnel-host WIN32
     host.manifest)   # merged into the program by the linker
 target_link_libraries(cameratunnel-host PRIVATE
     cameratunnel-common
-    strmiids ole32 oleaut32 shell32 advapi32)
+    strmiids ole32 oleaut32 shell32 advapi32 uuid)
 
 # Windows DLLs this program is linked against are loaded from the system
 # folder only, never from the folder the program is in. That folder belongs to

@@ -27,6 +27,11 @@ void DeleteSettings();
 // Full path of this program's own file; empty if it cannot be read.
 std::wstring OwnExePath();
 
+// %LOCALAPPDATA%\CameraTunnel, created if missing: the log, the self-test
+// pictures and, after the installed copy removed itself, its last file. "." if
+// the folder cannot be found.
+std::wstring DataDir();
+
 // A path as text for the log ("%s"), with the user's own folders written as
 // %LOCALAPPDATA% and %USERPROFILE%: the real ones contain the account name,
 // and logs get pasted into bug reports.
@@ -36,6 +41,14 @@ std::string PathForLog(const std::wstring& path);
 // per-user, so no administrator rights. Empty if the folder cannot be found.
 std::wstring InstallDir();
 std::wstring InstalledExePath();
+
+// Whether this program's own file is the installed one. Decided by the file
+// itself, not by the spelling of its path.
+bool IsInstalledCopy();
+
+// The switch that makes this program run (serve the camera, show the icon).
+// Without a switch it only installs or opens what is installed; see main.cpp.
+inline constexpr wchar_t kRunSwitch[] = L"--run";
 
 // The panel is a folder of its own beside the host program, in the build
 // folder and when installed alike: <folder of the exe>\panel\CameraTunnel.Panel.exe.
@@ -47,8 +60,10 @@ inline constexpr wchar_t kPanelExe[] = L"CameraTunnel.Panel.exe";
 // false when the entry is missing or the user switched it off there.
 bool AutostartEnabled();
 
-// Writes the entry and nothing else. If the user switched it off under Startup
-// apps it stays off: installing a new version must not override that.
+// Writes the entry (the program, quoted, with kRunSwitch) and nothing else,
+// replacing an entry of an earlier version, which had no switch. If the user
+// switched it off under Startup apps it stays off: installing a new version
+// must not override that.
 bool WriteAutostartEntry(const std::wstring& exePath);
 
 // The switch in the panel. On writes the entry and clears a switch-off made

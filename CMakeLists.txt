@@ -32,14 +32,15 @@ if(NOT EXISTS "${VMCI_SDK_INCLUDE}/vmci_sockets.h")
 endif()
 
 # Shared code: the wire format, the VMCI socket wrapper, the logger, the check
-# on the VM's log folder and the "more rights than the desktop" test.
+# on the VM's log folder, the "more rights than the desktop" test and two
+# questions about a file (the same file? which version?).
 add_library(cameratunnel-common STATIC
     common/vmci_socket.cpp common/log.cpp common/status_query.cpp common/admin_folder.cpp
-    common/desktop_rights.cpp)
+    common/desktop_rights.cpp common/files.cpp)
 target_include_directories(cameratunnel-common
     PUBLIC "${CMAKE_SOURCE_DIR}"
     PRIVATE "${VMCI_SDK_INCLUDE}")
-target_link_libraries(cameratunnel-common PUBLIC ws2_32 advapi32 user32 wtsapi32)
+target_link_libraries(cameratunnel-common PUBLIC ws2_32 advapi32 user32 wtsapi32 version)
 
 add_subdirectory(tools/vmci-spike)       # step 2
 

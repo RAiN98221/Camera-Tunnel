@@ -90,24 +90,4 @@ bool SamePath(const std::wstring& a, const std::wstring& b) {
                                 static_cast<int>(fullB.size()), TRUE) == CSTR_EQUAL;
 }
 
-bool SameFile(const std::wstring& a, const std::wstring& b) {
-    if (a.empty() || b.empty()) return false;
-    const auto open = [](const std::wstring& path) {
-        return CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    };
-    const HANDLE first = open(a);
-    const HANDLE second = first == INVALID_HANDLE_VALUE ? INVALID_HANDLE_VALUE : open(b);
-    BY_HANDLE_FILE_INFORMATION one{}, two{};
-    const bool same = second != INVALID_HANDLE_VALUE && GetFileInformationByHandle(first, &one) &&
-                      GetFileInformationByHandle(second, &two) &&
-                      one.dwVolumeSerialNumber == two.dwVolumeSerialNumber &&
-                      one.nFileIndexHigh == two.nFileIndexHigh &&
-                      one.nFileIndexLow == two.nFileIndexLow;
-    if (second != INVALID_HANDLE_VALUE) CloseHandle(second);
-    if (first != INVALID_HANDLE_VALUE) CloseHandle(first);
-    return same;
-}
-
 }  // namespace cameratunnel

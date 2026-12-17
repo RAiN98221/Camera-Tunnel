@@ -487,8 +487,10 @@ public sealed partial class MainWindow : Window
         }
         try
         {
+            // "--run": with no switch the installed copy would open a second panel.
             using Process? host = Process.Start(new ProcessStartInfo(path)
             {
+                Arguments = "--run",
                 UseShellExecute = false,
                 WorkingDirectory = Path.GetDirectoryName(path)!,
             });

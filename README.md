@@ -76,7 +76,7 @@ Everything lands in `build\bin\Release\`, the panel in its `panel\` subfolder. T
 build\bin\Release\cameratunnel-host.exe --install
 ```
 
-This copies the program and the panel to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, sets the program to start when you sign in (it appears as "Camera Tunnel Host" under Startup apps in Task Manager) and starts it. Windows 11 puts a new tray icon in the overflow area (the small arrow next to the clock); drag it out to keep it visible.
+This copies the program and the panel to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, adds "Camera Tunnel" to the Start menu and to Settings > Apps > Installed apps, sets the program to start when you sign in (it appears as "Camera Tunnel Host" under Startup apps in Task Manager) and starts it. The Start menu entry opens the panel, and starts the program first if you had quit it. Windows 11 puts a new tray icon in the overflow area (the small arrow next to the clock); drag it out to keep it visible.
 
 **VM:**
 
@@ -93,7 +93,7 @@ One install is enough. The camera stays installed across VM restarts, and the tr
 
 ## Uninstall
 
-- Host: `cameratunnel-host.exe --uninstall` (run it from the build folder so it can delete the installed copy). It also deletes the saved settings. It leaves `%LOCALAPPDATA%\CameraTunnel\` (the log and any self-test pictures, which are stills from the camera); delete that folder by hand.
+- Host: remove "Camera Tunnel" under Settings > Apps > Installed apps, or run `cameratunnel-host.exe --uninstall`. Close the panel first. It also deletes the saved settings. It leaves `%LOCALAPPDATA%\CameraTunnel\` (the log and any self-test pictures, which are stills from the camera); delete that folder by hand. Removed from Installed apps, the program cannot delete its own running file, so it moves it into that folder as `cameratunnel-host.removed.exe`.
 - VM: open Camera Tunnel from the tray icon and press **Remove**, or remove "Camera Tunnel" under Settings > Apps > Installed apps. A file that is still in use is deleted at the next restart.
 
 ## Troubleshooting
@@ -117,7 +117,7 @@ Logs:
 
 Each log is moved to a file of the same name ending in `.old` when it passes 1 MB, so a log and its `.old` together stay near 2 MB.
 
-Host program options: `--install`, `--uninstall`, `--stop`, `--console` (show the log in a window), `--selftest [WxH]` (capture for 3 seconds, report the frame rate and save a frame of that size next to the log; default 1920x1080; one of 1920x1080, 1280x720, 960x540, 640x480, 640x360), `--camera "name"` (use another DirectShow camera for this run).
+Host program options: `--run` (run the program from where it is, without installing; started with no option, the installed copy opens the panel and any other copy says how to install it), `--install`, `--uninstall`, `--stop`, `--console` (show the log in a window), `--selftest [WxH]` (capture for 3 seconds, report the frame rate and save a frame of that size next to the log; default 1920x1080; one of 1920x1080, 1280x720, 960x540, 640x480, 640x360), `--camera "name"` (run the program with another DirectShow camera for this run).
 
 VM app options: `--install` and `--uninstall` do what the window's buttons do, `--tray` shows only the tray icon.
 

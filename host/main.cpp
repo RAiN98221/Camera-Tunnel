@@ -1,16 +1,27 @@
 // Camera Tunnel host program.
 //
-//   cameratunnel-host.exe                 serve the camera to the VM, with an icon
-//                                         next to the clock
+//   cameratunnel-host.exe                 what a double-click does. The installed
+//                                         copy (the Start menu's "Camera Tunnel")
+//                                         runs the program if it is not running
+//                                         and opens the panel. Any other copy
+//                                         says how to install it.
+//   cameratunnel-host.exe --run           serve the camera to the VM, with an icon
+//                                         next to the clock. The sign-in entry,
+//                                         --install and the panel start it so.
 //   cameratunnel-host.exe --console       same, with log output in a console
 //   cameratunnel-host.exe --selftest      capture for 3 s, report, save one frame
 //   cameratunnel-host.exe --selftest WxH  same, producing that size (default 1920x1080)
 //   cameratunnel-host.exe --stop          ask the running instance to exit
-//   cameratunnel-host.exe --install       copy to the user's Programs folder,
-//                                         start at logon, and start now
-//   cameratunnel-host.exe --uninstall     undo --install
-//   --camera "name"                       use another DirectShow camera for this
-//                                         run, instead of the one chosen in the panel
+//   cameratunnel-host.exe --install       copy to the user's Programs folder, add
+//                                         the Start menu and Installed apps
+//                                         entries, start at sign-in, and start now
+//   cameratunnel-host.exe --uninstall     undo --install (host/install.h)
+//   --from-apps                           with --uninstall: say in a message how it
+//                                         went. Installed apps runs it this way.
+//   --camera "name"                       run the program (as --run) with another
+//                                         DirectShow camera for this run, instead
+//                                         of the one chosen in the panel; with
+//                                         --selftest, test that camera
 #include "common/desktop_rights.h"
 #include "common/log.h"
 #include "common/protocol.h"
@@ -20,6 +31,7 @@
 #include "host/control.h"
 #include "host/convert.h"
 #include "host/engine.h"
+#include "host/install.h"
 #include "host/settings.h"
 #include "host/tray.h"
 
@@ -37,21 +49,6 @@
 using namespace cameratunnel;
 
 namespace {
-
-const wchar_t kInstanceMutex[] = L"Local\\CameraTunnelHost";
-const wchar_t kStopEvent[] = L"Local\\CameraTunnelHostStop";
-
-// %LOCALAPPDATA%\CameraTunnel, created if missing: the log and self-test image.
-std::wstring DataDir() {
-    std::wstring dir = L".";
-    PWSTR base = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base))) {
-        dir = std::wstring(base) + L"\\CameraTunnel";
-        CreateDirectoryW(dir.c_str(), nullptr);
-    }
-    CoTaskMemFree(base);
-    return dir;
-}
 
 bool WriteBmp(const std::wstring& path, const std::vector<uint8_t>& pixels, int width,
               int height, bool bottomUp) {
@@ -187,275 +184,76 @@ HANDLE CreateStopEvent() {
     return CreateEventW(nullptr, TRUE, FALSE, nullptr);
 }
 
-// Asks a running copy to exit and waits for it. True if none is left running.
-bool StopRunningInstance() {
-    const HANDLE event = OpenEventW(EVENT_MODIFY_STATE, FALSE, kStopEvent);
-    if (event) {
-        SetEvent(event);
-        CloseHandle(event);
-    }
-    for (int i = 0; i < 100; ++i) {
-        const HANDLE mutex = OpenMutexW(SYNCHRONIZE, FALSE, kInstanceMutex);
-        if (!mutex) return true;
-        CloseHandle(mutex);
-        Sleep(100);
-    }
-    return false;
+int Say(const wchar_t* text, UINT icon) {
+    return MessageBoxW(nullptr, text, L"Camera Tunnel", MB_OK | icon | MB_SETFOREGROUND);
 }
 
-std::wstring FolderOf(const std::wstring& file) {
-    const size_t slash = file.find_last_of(L'\\');
-    return slash == std::wstring::npos ? std::wstring() : file.substr(0, slash);
-}
-
-bool Exists(const std::wstring& path) {
-    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-}
-
-constexpr int kMaxTreeDepth = 8;  // the panel folder is flat; this only bounds the walk
-
-// Deletes a folder and everything in it. A link to another folder is removed
-// as a link; what it points to is never entered. True if nothing is left.
-bool DeleteTree(const std::wstring& dir, int depth = 0) {
-    const DWORD attributes = GetFileAttributesW(dir.c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES) return true;  // nothing there
-    if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) return DeleteFileW(dir.c_str()) != 0;
-    if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0 && depth < kMaxTreeDepth) {
-        WIN32_FIND_DATAW found;
-        const HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &found);
-        if (find != INVALID_HANDLE_VALUE) {
-            do {
-                const std::wstring name = found.cFileName;
-                if (name == L"." || name == L"..") continue;
-                const std::wstring path = dir + L"\\" + name;
-                if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                    DeleteTree(path, depth + 1);
-                } else {
-                    if (found.dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-                        SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
-                    }
-                    DeleteFileW(path.c_str());
-                }
-            } while (FindNextFileW(find, &found));
-            FindClose(find);
-        }
-    }
-    return RemoveDirectoryW(dir.c_str()) != 0;  // fails if anything could not be deleted
-}
-
-// Copies the files and folders in `from` into `to`, except the top-level file
-// named by `skip`. Links are not followed. False, with `failed` set to the
-// path, at the first thing that cannot be copied.
-bool CopyTree(const std::wstring& from, const std::wstring& to, const wchar_t* skip,
-              std::wstring& failed, int depth = 0) {
-    if (!CreateDirectoryW(to.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
-        failed = to;
-        return false;
-    }
-    WIN32_FIND_DATAW found;
-    const HANDLE find = FindFirstFileW((from + L"\\*").c_str(), &found);
-    if (find == INVALID_HANDLE_VALUE) {
-        failed = from;
-        return false;
-    }
-    bool ok = true;
-    do {
-        const std::wstring name = found.cFileName;
-        if (name == L"." || name == L"..") continue;
-        if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
-        if (skip && _wcsicmp(name.c_str(), skip) == 0) continue;
-        const std::wstring source = from + L"\\" + name;
-        const std::wstring target = to + L"\\" + name;
-        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            ok = depth < kMaxTreeDepth && CopyTree(source, target, nullptr, failed, depth + 1);
-            if (!ok && failed.empty()) failed = source;
-        } else if (!CopyFileW(source.c_str(), target.c_str(), FALSE)) {
-            failed = target;
-            ok = false;
-        }
-    } while (ok && FindNextFileW(find, &found));
-    FindClose(find);
-    return ok;
-}
-
-enum class PanelRemoval { Gone, InUse, Incomplete };
-
-// Removes an installed panel folder. The panel's program file goes first: it
-// cannot be deleted while a panel is open, and in that case nothing else is
-// touched, so an open panel is never left with half its files. `error` is the
-// Windows error when the program file is in use.
-PanelRemoval RemovePanel(const std::wstring& panelDir, DWORD& error) {
-    // If the folder is a link to somewhere else, only the link goes; nothing
-    // is deleted through it.
-    const DWORD attributes = GetFileAttributesW(panelDir.c_str());
-    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
-        return DeleteTree(panelDir) ? PanelRemoval::Gone : PanelRemoval::Incomplete;
-    }
-    const std::wstring exe = panelDir + L"\\" + kPanelExe;
-    bool exeGone = false;
-    for (int attempt = 0; attempt < 30 && !exeGone; ++attempt) {  // an open panel closes by itself
-        exeGone = DeleteFileW(exe.c_str()) != 0;
-        if (exeGone) break;
-        error = GetLastError();
-        exeGone = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
-        if (!exeGone) Sleep(100);
-    }
-    if (!exeGone) return PanelRemoval::InUse;
-    return DeleteTree(panelDir) ? PanelRemoval::Gone : PanelRemoval::Incomplete;
-}
-
-// Makes the installed panel the same as the one beside this program: replaced
-// if this build has one, removed if it has not, so the panel and the host
-// program are always from the same build. The host program works without the
-// panel (the icon's menu does everything), so a failure here is reported but
-// does not stop the install.
-bool InstallPanel(const std::wstring& fromDir, const std::wstring& toDir) {
-    const std::wstring from = fromDir + L"\\" + kPanelFolder;
-    const std::wstring to = toDir + L"\\" + kPanelFolder;
-    const std::wstring toExe = to + L"\\" + kPanelExe;
-
-    // The program file comes back last, so a half-copied folder never has a
-    // program file in it to start.
-    DWORD error = 0;
-    switch (RemovePanel(to, error)) {
-        case PanelRemoval::Gone:
+// What Installed apps gets to see after its Uninstall: nothing else is on
+// screen then. The wording is the mockup's.
+void SayHowRemovalWent(RemoveResult result) {
+    switch (result) {
+        case RemoveResult::Done:
+            Say(L"Camera Tunnel was removed.", MB_ICONINFORMATION);
             break;
-        case PanelRemoval::InUse:
-            Log("install: the panel was NOT replaced; its program file is in use (error %lu). "
-                "Close the panel and run --install again",
-                error);
-            return false;
-        case PanelRemoval::Incomplete:
-            Log("install: the old panel could not be removed completely from %s",
-                PathForLog(to).c_str());
-            return false;
+        case RemoveResult::DidNotStop:
+            Say(L"The running Camera Tunnel did not stop, so nothing was changed.\n\n"
+                L"Quit it from its icon next to the clock, then use Uninstall again.",
+                MB_ICONWARNING);
+            break;
+        case RemoveResult::Incomplete:
+            Say(L"Camera Tunnel could not be removed completely.\n\n"
+                L"Close its panel if it is open, then use Uninstall again. Details are in the "
+                L"log:\n%LOCALAPPDATA%\\CameraTunnel\\host.log",
+                MB_ICONWARNING);
+            break;
     }
-    if (!Exists(from + L"\\" + kPanelExe)) {
-        Log("install: this build has no panel (run scripts\\build-panel.cmd to build it); "
-            "the icon's menu still does everything");
-        return true;
-    }
-    std::wstring failed;
-    if (!CopyTree(from, to, kPanelExe, failed) ||
-        !CopyFileW((from + L"\\" + kPanelExe).c_str(), toExe.c_str(), FALSE)) {
-        error = GetLastError();
-        if (failed.empty()) failed = toExe;
-        Log("install: the panel could not be copied (%s, error %lu)", PathForLog(failed).c_str(),
-            error);
-        DeleteFileW(toExe.c_str());
-        return false;
-    }
-    return true;
 }
 
-int Install() {
-    const std::wstring dir = InstallDir();
-    if (dir.empty()) {
-        Log("install: FAILED, cannot find the user's Programs folder");
+// A start with no switch: a double-click on the file, or the Start menu.
+int OpenForTheUser() {
+    if (!IsInstalledCopy()) {
+        // The setup window comes here. Until it is built, this says what to do.
+        Say(L"This copy of Camera Tunnel is not installed.\n\n"
+            L"To install it for your account, run it once with --install. To run it from "
+            L"this folder without installing, start it with --run.",
+            MB_ICONINFORMATION);
+        return 0;
+    }
+    // By the installed path, not by this file's own: they are the same file,
+    // but under another name (a second name for it in another folder) the
+    // panel beside it would be somebody else's.
+    const std::wstring self = InstalledExePath();
+    if (!HostRunning() && !StartHostProgram(self)) {
+        Log("started from the Start menu: cannot start the host program (error %lu)",
+            GetLastError());
+        Say(L"Camera Tunnel could not be started.", MB_ICONWARNING);
         return 1;
     }
-    const std::wstring target = InstalledExePath();
-    const std::wstring self = OwnExePath();
-    if (self.empty()) {
-        Log("install: FAILED, cannot find this program's own file");
-        return 1;
-    }
-    if (!StopRunningInstance()) {
-        Log("install: FAILED, the running copy did not stop");
-        return 1;
-    }
-    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
-    bool panelOk = true;
-    if (_wcsicmp(self.c_str(), target.c_str()) != 0) {
-        // The copy that just stopped keeps its file locked for a moment after
-        // its mutex is gone, so a sharing violation is retried for a few seconds.
-        bool copied = false;
-        DWORD error = 0;
-        for (int attempt = 0; attempt < 50 && !copied; ++attempt) {
-            copied = CopyFileW(self.c_str(), target.c_str(), FALSE) != 0;
-            if (copied) break;
-            error = GetLastError();
-            if (error != ERROR_SHARING_VIOLATION && error != ERROR_ACCESS_DENIED) break;
-            Sleep(100);
-        }
-        if (!copied) {
-            Log("install: FAILED, cannot copy to %s (error %lu)", PathForLog(target).c_str(), error);
-            return 1;
-        }
-        panelOk = InstallPanel(FolderOf(self), dir);
-    }
-
-    // Only the entry: if the user switched it off under Startup apps, it stays
-    // off. And no entry at all if they switched it off in the panel, which
-    // removes it: an update must not switch it on again behind their back.
-    const bool atSignIn = AutostartWanted();
-    if (atSignIn && !WriteAutostartEntry(target)) {
-        Log("install: FAILED, cannot set the logon entry");
-        return 1;
-    }
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof startup;
-    PROCESS_INFORMATION process{};
-    std::wstring commandLine = L"\"" + target + L"\"";
-    if (!CreateProcessW(target.c_str(), commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr,
-                        dir.c_str(), &startup, &process)) {
-        Log("install: copied, but starting it now FAILED (error %lu)", GetLastError());
-        return 1;
-    }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    if (!panelOk) {
-        Log("install: the host program is installed to %s and running, but the panel is not "
-            "(see above)",
-            PathForLog(target).c_str());
-        return 1;
-    }
-    Log("install: OK. Installed to %s; it is running now and %s", PathForLog(target).c_str(),
-        atSignIn ? "starts at logon"
-                 : "does not start at logon (switched off in the panel; switch it on there)");
+    if (StartPanelBeside(self)) return 0;
+    // No panel, or one that does not start. The setup window comes here too.
+    Say(L"Camera Tunnel is running, but its panel could not be opened.\n\n"
+        L"Use its icon next to the clock (it may be behind the ^ arrow there).",
+        MB_ICONINFORMATION);
     return 0;
-}
-
-int Uninstall() {
-    const std::wstring dir = InstallDir();
-    const std::wstring target = InstalledExePath();
-    const bool stopped = StopRunningInstance();
-    const bool entryGone = SetAutostart(false, L"");
-    DeleteSettings();
-    DWORD panelError = 0;
-    const bool panelGone =
-        dir.empty() || RemovePanel(dir + L"\\" + kPanelFolder, panelError) == PanelRemoval::Gone;
-    bool fileGone = true;
-    if (_wcsicmp(OwnExePath().c_str(), target.c_str()) == 0) {
-        fileGone = false;  // a program cannot delete its own file while running
-    } else if (!DeleteFileW(target.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND &&
-               GetLastError() != ERROR_PATH_NOT_FOUND) {
-        fileGone = false;
-    } else {
-        RemoveDirectoryW(dir.c_str());
-    }
-    Log("uninstall: running copy %s; logon entry %s; installed file %s; panel %s",
-        stopped ? "stopped" : "DID NOT STOP", entryGone ? "removed" : "NOT removed",
-        fileGone ? "removed" : "left in place (delete it by hand)",
-        panelGone ? "removed" : "left in place (close it, then delete its folder by hand)");
-    return stopped && entryGone ? 0 : 1;
 }
 
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
+    bool run = false;
     bool console = false;
     bool selfTest = false;
     bool stop = false;
     bool install = false;
     bool uninstall = false;
+    bool fromApps = false;
     std::wstring camera;  // empty: the camera chosen in the panel
     uint32_t testWidth = 1920;
     uint32_t testHeight = 1080;
     for (int i = 1; i < __argc; ++i) {
         const std::wstring arg = __wargv[i];
-        if (arg == L"--console") console = true;
+        if (arg == kRunSwitch) run = true;
+        else if (arg == L"--console") console = true;
         else if (arg == L"--selftest") {
             selfTest = true;
             unsigned w = 0, h = 0;
@@ -468,7 +266,8 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
         }
         else if (arg == L"--stop") stop = true;
         else if (arg == L"--install") install = true;
-        else if (arg == L"--uninstall") uninstall = true;
+        else if (arg == kUninstallSwitch) uninstall = true;
+        else if (arg == kFromAppsSwitch) fromApps = true;
         else if (arg == L"--camera" && i + 1 < __argc) camera = __wargv[++i];
     }
 
@@ -497,13 +296,21 @@ int WINAPI wWinMain(HINSTANCE module, HINSTANCE, PWSTR, int) {
     }
 
     const std::wstring logPath = DataDir() + L"\\host.log";
-    LogOpen(logPath, console || selfTest || install || uninstall);
+    // With a console for the switches typed at a prompt. Not for the uninstall
+    // that Installed apps starts: a console window would open beside its message.
+    LogOpen(logPath, console || selfTest || install || (uninstall && !fromApps));
     if (selfTest) {
         return SelfTest(IsValidCameraName(camera) ? camera : LoadSettings().camera, testWidth,
                         testHeight);
     }
-    if (install) return Install();
-    if (uninstall) return Uninstall();
+    if (install) return Install() == InstallResult::Done ? 0 : 1;
+    if (uninstall) {
+        const RemoveResult result = Uninstall();
+        if (fromApps) SayHowRemovalWent(result);
+        return result == RemoveResult::Done ? 0 : 1;
+    }
+    // --camera names a camera "for this run", so it asks for a run as well.
+    if (!run && !console && camera.empty()) return OpenForTheUser();
 
     const HANDLE instance = CreateMutexW(nullptr, TRUE, kInstanceMutex);
     if (!instance || GetLastError() == ERROR_ALREADY_EXISTS) {

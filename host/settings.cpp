@@ -1,5 +1,6 @@
 #include "host/settings.h"
 
+#include "common/files.h"
 #include "common/log.h"
 
 #include <windows.h>
@@ -101,6 +102,17 @@ std::wstring OwnExePath() {
     return path;
 }
 
+std::wstring DataDir() {
+    std::wstring dir = L".";
+    PWSTR base = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base))) {
+        dir = std::wstring(base) + L"\\CameraTunnel";
+        CreateDirectoryW(dir.c_str(), nullptr);
+    }
+    CoTaskMemFree(base);
+    return dir;
+}
+
 std::wstring InstallDir() {
     std::wstring dir;
     PWSTR base = nullptr;
@@ -114,6 +126,10 @@ std::wstring InstallDir() {
 std::wstring InstalledExePath() {
     const std::wstring dir = InstallDir();
     return dir.empty() ? dir : dir + L"\\" + kExeName;
+}
+
+bool IsInstalledCopy() {
+    return SameFile(OwnExePath(), InstalledExePath());
 }
 
 std::string PathForLog(const std::wstring& path) {
@@ -177,7 +193,9 @@ bool AutostartWanted() {
 
 bool WriteAutostartEntry(const std::wstring& exePath) {
     if (exePath.empty() || exePath.find(L'"') != std::wstring::npos) return false;
-    const std::wstring command = L"\"" + exePath + L"\"";  // quoted: the path has spaces
+    // Quoted: the path has spaces. With the switch: started without one, the
+    // installed copy would open the panel at every sign-in.
+    const std::wstring command = L"\"" + exePath + L"\" " + kRunSwitch;
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kRunKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
                         nullptr) != ERROR_SUCCESS) {

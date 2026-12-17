@@ -27,22 +27,6 @@ bool SwitchedOffInWindows(HKEY root) {
 
 }  // namespace
 
-uint32_t FileVersionNumber(const std::wstring& path) {
-    DWORD ignored = 0;
-    const DWORD size = GetFileVersionInfoSizeW(path.c_str(), &ignored);
-    if (size == 0 || size > 1024 * 1024) return 0;
-    std::vector<BYTE> data(size);
-    if (!GetFileVersionInfoW(path.c_str(), 0, size, data.data())) return 0;
-    VS_FIXEDFILEINFO* info = nullptr;
-    UINT length = 0;
-    if (!VerQueryValueW(data.data(), L"\\", reinterpret_cast<void**>(&info), &length) || !info ||
-        length < sizeof *info) {
-        return 0;
-    }
-    return VersionNumber(HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS),
-                         HIWORD(info->dwFileVersionLS));
-}
-
 InstalledParts ReadInstalledParts() {
     InstalledParts parts;
     const std::wstring dll = InstalledDllPath();

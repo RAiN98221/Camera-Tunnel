@@ -19,9 +19,6 @@ struct InstalledParts {
 };
 InstalledParts ReadInstalledParts();
 
-// VersionNumber() from a file's version information, or zero.
-uint32_t FileVersionNumber(const std::wstring& path);
-
 // Whether a name from Windows' camera list is our camera's. Windows lists a
 // virtual camera under the name it was given plus a note of its own:
 // "NVIDIA Broadcast (Host) (Windows Virtual Camera)" on English Windows 11

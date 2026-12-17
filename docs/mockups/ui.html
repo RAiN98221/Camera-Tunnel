@@ -300,8 +300,8 @@
     list on the host panel are clickable. <b>Signed off on 2026-12-17:</b> a blue dot on the tray icons in the
     ready state (see Icon design, or pick Idle); the host's setup window with its “Get the runtimes” dialog,
     its Start menu entry and its entry under Installed apps (the last boxes under Host PC).
-    <b>For sign-off:</b> a few additions found while planning the code; they are listed in the first section
-    below the icons.
+    <b>Also signed off on 2026-12-17:</b> the additions found while planning the code, listed in the first
+    section below the icons.
   </p>
 
   <div class="columns">
@@ -404,8 +404,8 @@
   </section>
 
   <section class="side wide">
-    <h2>For sign-off: additions found while planning the code</h2>
-    <p>Small things the signed-off page did not cover yet. Nothing here is built; the wording below is what the programs would use.</p>
+    <h2>Additions found while planning the code (signed off on 2026-12-17)</h2>
+    <p>Small things the first signed-off page did not cover. The wording below is what the programs use. Decided with them: the status line at the top of the right-click menus stays without a coloured dot, because Windows draws any picture on a line that cannot be clicked in grey.</p>
     <ul class="plain">
       <li><b>Tray menu, “Get the runtimes…”:</b> while a runtime is missing, the host's right-click menu has this line under the greyed “Open Camera Tunnel”. It opens the same dialog as the button in the setup window. (Asked for on 2026-12-17. Pick “Both missing” under Panel runtimes and look at the Right-click menu box.)</li>
       <li><b>After Uninstall from Installed apps:</b> one small message, “Camera Tunnel was removed.”, or what to do if something could not be removed. (Asked for on 2026-12-17. See the last box under Host PC.)</li>
@@ -708,7 +708,7 @@
     older: { label: "Older version installed" }
   };
 
-  // What the advice line says after a button (for sign-off).
+  // What the advice line says after a button (signed off 2026-12-17).
   var HOST_RESULTS = {
     none: { label: "Nothing" },
     installfail: { label: "Install failed", tone: "red", text: "The install did not finish. Details are in the log: %LOCALAPPDATA%\\CameraTunnel\\host.log" },
@@ -847,7 +847,7 @@
       '<div class="menu" style="margin:0 0 4px auto;width:150px;box-shadow:none"><div class="menu-item">Uninstall</div></div></div>';
   }
 
-  // The message after Uninstall from Installed apps (for sign-off): a standard Windows message box.
+  // The message after Uninstall from Installed apps (signed off 2026-12-17): a standard Windows message box.
   function hostUninstalled() {
     function box(text) {
       return '<div class="window" style="width:330px"><div class="titlebar"><span>Camera Tunnel</span>' +
