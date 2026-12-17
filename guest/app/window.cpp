@@ -60,27 +60,38 @@ constexpr int kLabelLeft = 20;    // after the dot
 constexpr int kLabelWidth = 128;
 constexpr int kButtonHeight = 30;
 
-// Colours from the mockup, indexed by Tone (grey, green, amber, red).
+// Colours from the mockup, indexed by Tone (grey, green, amber, red, blue).
 struct Palette {
     COLORREF window, text, text2;
     COLORREF button, buttonHot, buttonDown, buttonStroke;
     COLORREF accent, onAccent, boxStroke;
-    COLORREF tone[4];
-    COLORREF toneBack[4];
+    COLORREF tone[5];
+    COLORREF toneBack[5];
 };
-constexpr COLORREF kDot[4] = {RGB(138, 138, 138), RGB(45, 184, 77), RGB(245, 163, 0), RGB(229, 72, 77)};
+// The dots, as on the icons (scripts/make-icons.ps1).
+constexpr COLORREF kDot[5] = {RGB(138, 138, 138), RGB(45, 184, 77), RGB(245, 163, 0), RGB(229, 72, 77),
+                               RGB(43, 136, 240)};
+// A tone added later must get its colours here and its icons in app.rc.
+static_assert(static_cast<int>(Tone::Blue) == 4 && sizeof kDot == 5 * sizeof(COLORREF) &&
+              sizeof Palette::tone == 5 * sizeof(COLORREF) &&
+              sizeof Palette::toneBack == 5 * sizeof(COLORREF));
+static_assert(IDI_TRAY_FIRST + 2 * static_cast<int>(Tone::Grey) == IDI_PLAIN_ON_DARK &&
+              IDI_TRAY_FIRST + 2 * static_cast<int>(Tone::Green) == IDI_LIVE_ON_DARK &&
+              IDI_TRAY_FIRST + 2 * static_cast<int>(Tone::Amber) == IDI_PAUSED_ON_DARK &&
+              IDI_TRAY_FIRST + 2 * static_cast<int>(Tone::Red) == IDI_PROBLEM_ON_DARK &&
+              IDI_TRAY_FIRST + 2 * static_cast<int>(Tone::Blue) == IDI_READY_ON_DARK);
 constexpr Palette kLight = {
     RGB(243, 243, 243), RGB(27, 27, 27), RGB(92, 92, 92),
     RGB(253, 253, 253), RGB(246, 246, 246), RGB(238, 238, 238), RGB(208, 208, 208),
     RGB(0, 95, 184), RGB(255, 255, 255), RGB(134, 134, 134),
-    {RGB(92, 92, 92), RGB(15, 123, 15), RGB(138, 83, 0), RGB(196, 43, 28)},
-    {RGB(226, 226, 226), RGB(223, 246, 221), RGB(255, 244, 206), RGB(253, 231, 233)}};
+    {RGB(92, 92, 92), RGB(15, 123, 15), RGB(138, 83, 0), RGB(196, 43, 28), RGB(0, 95, 184)},
+    {RGB(226, 226, 226), RGB(223, 246, 221), RGB(255, 244, 206), RGB(253, 231, 233), RGB(220, 235, 251)}};
 constexpr Palette kDark = {
     RGB(32, 32, 32), RGB(255, 255, 255), RGB(206, 206, 206),
     RGB(51, 51, 51), RGB(60, 60, 60), RGB(44, 44, 44), RGB(74, 74, 74),
     RGB(96, 205, 255), RGB(0, 0, 0), RGB(166, 166, 166),
-    {RGB(200, 200, 200), RGB(108, 203, 95), RGB(252, 225, 0), RGB(255, 153, 164)},
-    {RGB(52, 52, 52), RGB(42, 59, 34), RGB(67, 53, 25), RGB(68, 39, 38)}};
+    {RGB(200, 200, 200), RGB(108, 203, 95), RGB(252, 225, 0), RGB(255, 153, 164), RGB(96, 205, 255)},
+    {RGB(52, 52, 52), RGB(42, 59, 34), RGB(67, 53, 25), RGB(68, 39, 38), RGB(23, 50, 74)}};
 
 bool AppsUseLightTheme() {
     DWORD value = 1;

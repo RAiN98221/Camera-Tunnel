@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(CameraTunnel VERSION 1.1.0 LANGUAGES CXX)  # keep in step with common/version.h
+project(CameraTunnel VERSION 1.2.0 LANGUAGES CXX)  # keep in step with common/version.h
 
 if(NOT MSVC)
     message(FATAL_ERROR "Camera Tunnel builds with MSVC on Windows only.")

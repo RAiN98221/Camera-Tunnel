@@ -8,12 +8,14 @@
 # The design is the one signed off in docs\mockups\ui.html (function icon()):
 # a plain outline with the state as a dot. The host icon is a camera, the VM
 # icon is a screen. Each comes for a dark taskbar (white outline, "-on-dark")
-# and a light one (dark outline, "-on-light"), in four states:
-#   ready    no dot
+# and a light one (dark outline, "-on-light"), in five states:
+#   plain    no dot: for a title bar while there is no state to show
+#   ready    blue dot
 #   live     green dot
 #   paused   amber dot and a slash
 #   problem  red dot
-# app.ico is the program icon shown in Explorer and in window title bars.
+# app.ico is the program icon shown in Explorer, in the Start menu and under
+# Installed apps.
 
 Add-Type -AssemblyName System.Drawing
 
@@ -25,7 +27,7 @@ $appSizes = 16, 20, 24, 32, 48, 64, 256
 $oversample = 8                      # drawn this many times larger, then reduced, for clean edges
 
 $inks = @{ "on-dark" = "#ffffff"; "on-light" = "#1a1a1a" }
-$dots = @{ live = "#2db84d"; paused = "#f5a300"; problem = "#e5484d" }
+$dots = @{ ready = "#2b88f0"; live = "#2db84d"; paused = "#f5a300"; problem = "#e5484d" }
 
 function New-RoundedRect([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
     $path = New-Object System.Drawing.Drawing2D.GraphicsPath
@@ -171,7 +173,7 @@ function Save-Icon([string]$name, [int[]]$sizes, [hashtable]$what) {
 }
 
 foreach ($side in "host", "vm") {
-    foreach ($state in "ready", "live", "paused", "problem") {
+    foreach ($state in "plain", "ready", "live", "paused", "problem") {
         foreach ($theme in $inks.Keys | Sort-Object) {
             $ink = [System.Drawing.ColorTranslator]::FromHtml($inks[$theme])
             Save-Icon "$side-$state-$theme.ico" $traySizes @{ Side = $side; State = $state; Ink = $ink }

@@ -98,11 +98,11 @@ int TestText() {
         ExpectText("idle: camera", w.rows[0].value, L"Installed (version 1.1.0)");
         ExpectText("idle: host", w.rows[1].value, L"Running");
         ExpectText("idle: stream", w.rows[2].value, L"Idle");
-        Expect("idle: tones green, green, grey; no advice; Reinstall; all buttons",
+        Expect("idle: tones green, green, grey; no advice; Reinstall; all buttons; blue icon",
                w.rows[0].tone == Tone::Green && w.rows[1].tone == Tone::Green &&
                    w.rows[2].tone == Tone::Grey && !w.hasHint &&
                    w.mainButton == MainButton::Reinstall && w.canRemove && w.canOpenCamera &&
-                   w.icon == Tone::Grey);
+                   w.icon == Tone::Blue);
         const TrayText t = DescribeForTray(s);
         ExpectText("idle: tooltip", t.tip, L"Camera Tunnel (VM): ready");
         ExpectText("idle: menu", t.menu, L"Ready");
@@ -217,6 +217,13 @@ int TestText() {
                DescribeForWindow(start, kOwn).rows[0].value == L"Checking\u2026" &&
                    !DescribeForWindow(start, kOwn).hasHint &&
                    DescribeForTray(start).tip == L"Camera Tunnel (VM): checking");
+        Expect("before the first look: the plain icon, no dot",
+               DescribeForTray(start).icon == Tone::Grey && DescribeForWindow(start, kOwn).icon == Tone::Grey);
+        // The icon numbers in guest/app/resource.h count on this order.
+        Expect("the tones keep their numbers",
+               static_cast<int>(Tone::Grey) == 0 && static_cast<int>(Tone::Green) == 1 &&
+                   static_cast<int>(Tone::Amber) == 2 && static_cast<int>(Tone::Red) == 3 &&
+                   static_cast<int>(Tone::Blue) == 4);
     }
     ExpectText("version text", VersionText(VersionNumber(1, 12, 3)), L"1.12.3");
     Expect("a path on drive C is not a network path", !OnNetworkDrive(L"C:\\Users\\Public\\x.exe"));

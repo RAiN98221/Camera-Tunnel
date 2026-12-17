@@ -5,6 +5,7 @@
 
 // Tray icons: IDI_TRAY_FIRST + state * 2 + (1 for a light taskbar), with the
 // states in the order of cameratunnel::State (ready, live, paused, problem).
+// Ready has a blue dot since 1.2.
 #define IDI_TRAY_FIRST 10
 #define IDI_READY_ON_DARK 10
 #define IDI_READY_ON_LIGHT 11

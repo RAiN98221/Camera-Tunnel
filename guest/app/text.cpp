@@ -197,7 +197,7 @@ TrayText DescribeForTray(const GuestSnapshot& snapshot) {
                        L"The host cannot open its camera");
         case HostState::Ready:
         default:
-            return say(Tone::Grey, L"ready", L"Ready");
+            return say(Tone::Blue, L"ready", L"Ready");
     }
 }
 

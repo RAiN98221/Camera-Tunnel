@@ -343,7 +343,7 @@ public sealed partial class MainWindow : Window
                                         " Retrying every second.");
                     break;
                 default:
-                    SetBadge("grey", "Ready");
+                    SetBadge("blue", "Ready");
                     Line.Text = "Waiting for the VM to use the camera.";
                     Sub.Text = NoticeOr("");
                     break;
@@ -411,6 +411,7 @@ public sealed partial class MainWindow : Window
             "green" => (dark ? "#6ccb5f" : "#0f7b0f", dark ? "#2a3b22" : "#dff6dd", "#2db84d"),
             "amber" => (dark ? "#fce100" : "#8a5300", dark ? "#433519" : "#fff4ce", "#f5a300"),
             "red" => (dark ? "#ff99a4" : "#c42b1c", dark ? "#442726" : "#fde7e9", "#e5484d"),
+            "blue" => (dark ? "#60cdff" : "#005fb8", dark ? "#17324a" : "#dcebfb", "#2b88f0"),
             _ => (dark ? "#c8c8c8" : "#5c5c5c", dark ? "#17ffffff" : "#12000000", "#8a8a8a"),
         };
         BadgeText.Foreground = new SolidColorBrush(Hex(text));

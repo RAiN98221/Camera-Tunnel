@@ -32,7 +32,7 @@ cameratunnel-host.exe  ==== VMCI socket ====>  cameratunnel-guest.dll
 
 | Icon | Meaning |
 |---|---|
-| Plain outline | Ready: waiting for the VM to use the camera |
+| Blue dot | Ready: waiting for the VM to use the camera |
 | Green dot | Live: sending the picture to the VM, or did until a moment ago |
 | Amber dot and a slash | Paused: nothing is sent, the camera is closed |
 | Red dot | The camera cannot be opened (for example NVIDIA Broadcast is closed) |

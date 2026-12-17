@@ -10,7 +10,10 @@
 
 namespace cameratunnel {
 
-enum class Tone { Grey, Green, Amber, Red };
+// Grey is "nothing to say yet"; as an icon it is the plain outline with no
+// dot. Blue is only ever an icon: ready, waiting for an app to use the camera.
+// The numbers pick the icon (guest/app/resource.h) and the colours.
+enum class Tone { Grey, Green, Amber, Red, Blue };
 
 struct StatusRow {
     Tone tone = Tone::Grey;
@@ -28,7 +31,7 @@ struct WindowText {
     MainButton mainButton = MainButton::Install;
     bool canRemove = false;
     bool canOpenCamera = false;
-    Tone icon = Tone::Grey;  // the title bar icon
+    Tone icon = Tone::Grey;  // the title bar icon: the tray icon for this state
 };
 
 // ownVersion is the version of the program showing the window, which is the

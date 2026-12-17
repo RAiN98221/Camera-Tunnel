@@ -8,14 +8,16 @@
 #include "guest/app/resource.h"
 
 IDI_APP              ICON "assets/app.ico"
-IDI_READY_ON_DARK    ICON "assets/vm-ready-on-dark.ico"
-IDI_READY_ON_LIGHT   ICON "assets/vm-ready-on-light.ico"
+IDI_PLAIN_ON_DARK    ICON "assets/vm-plain-on-dark.ico"
+IDI_PLAIN_ON_LIGHT   ICON "assets/vm-plain-on-light.ico"
 IDI_LIVE_ON_DARK     ICON "assets/vm-live-on-dark.ico"
 IDI_LIVE_ON_LIGHT    ICON "assets/vm-live-on-light.ico"
 IDI_PAUSED_ON_DARK   ICON "assets/vm-paused-on-dark.ico"
 IDI_PAUSED_ON_LIGHT  ICON "assets/vm-paused-on-light.ico"
 IDI_PROBLEM_ON_DARK  ICON "assets/vm-problem-on-dark.ico"
 IDI_PROBLEM_ON_LIGHT ICON "assets/vm-problem-on-light.ico"
+IDI_READY_ON_DARK    ICON "assets/vm-ready-on-dark.ico"
+IDI_READY_ON_LIGHT   ICON "assets/vm-ready-on-light.ico"
 
 IDR_CAMERA_DLL RCDATA "cameratunnel-guest.dll"
 
