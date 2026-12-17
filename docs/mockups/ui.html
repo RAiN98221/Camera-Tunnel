@@ -414,6 +414,7 @@
       <li><b>The window opened by the installed copy itself</b> (“This window is”): that happens when Camera Tunnel is started from the Start menu while its panel cannot open. The advice line then does not say “this file is no longer needed”, which would be wrong there. After Remove in that window every button is off and the line says to close the window.</li>
       <li><b>What the advice line says after a button</b> (“After a button”): install failed, the running copy did not stop, the open panel was not replaced, remove failed, removed, could not be started, setting not saved. Each stays for about twelve seconds, as in the VM's window.</li>
       <li><b>Another copy is running</b> (“The program running is”; found in the code review of increment 3, signed off on 2026-12-17): a copy of the host program other than the installed one runs, for example one started from a download folder. The Host program line says “Another copy is running” in amber and the Camera stream line shows that copy's stream. With Camera Tunnel installed, the advice line says to quit that copy and press Start Camera Tunnel, and Start stays off until it has quit: the installed copy cannot start beside it, and the installed panel only talks to the installed program. Install, Update and Reinstall stop that copy themselves. The Start menu entry opens this window in that case instead of a panel that could only say “Not running”.</li>
+      <li><b>A panel is installed, but this file has none</b> (“Panel installed, not with this file” under Panel runtimes; found in the round's code review, <b>waiting for sign-off</b>): Update and Reinstall make the installed panel the same as the file's, so from a file without its panel folder they remove the installed panel. The Panel line still shows the installed panel; an amber line under the advice says so before the button is pressed. Before Install this is the same as “No panel folder”, and in the installed copy's own window it does not arise.</li>
       <li><b>Right-click menus, changed while building:</b> the status line at the top has <b>no dot</b>. These are standard Windows menus, and Windows greys any picture on a line that cannot be clicked, so the dot came out grey whatever the state. The alternative is a coloured dot on a line that looks like a command (black text, highlights under the mouse, does nothing when clicked). The icon itself, its tooltip and the panel's badge carry the colour.</li>
     </ul>
   </section>
@@ -747,14 +748,17 @@
               : view.s === "paused" ? ["amber", "Camera stream", "Paused"]
               : view.s === "problem" ? ["grey", "Camera stream", "Waiting for the camera"]
               : ["grey", "Camera stream", "Idle"];
-    var nopanel = view.r === "nopanel";
+    // "fileonly": a panel is installed, but this file came without one. Before Install that is
+    // "nopanel"; in the installed copy's own window this file's panel is the installed one.
+    var fileonly = view.r === "fileonly" && installed && !own;
+    var nopanel = view.r === "nopanel" || (view.r === "fileonly" && !installed);
     var fourth = gone ? ["grey", "Panel", "Not installed"]
                : nopanel ? ["amber", "Panel", installed ? "Not installed" : "Not with this file"]
                : view.r === "missing" ? ["amber", "Panel", "Needs two Microsoft runtimes"]
                : view.r === "net" ? ["amber", "Panel", "Needs the .NET 11 runtime"]
                : view.r === "war" ? ["amber", "Panel", "Needs the Windows App Runtime 2.7"]
                : ["green", "Panel", "Ready"];
-    var lacking = view.r !== "ok" && !nopanel;
+    var lacking = view.r !== "ok" && view.r !== "fileonly" && !nopanel;
     var needs = view.r === "net" ? "the .NET 11 runtime" : view.r === "war" ? "the Windows App Runtime 2.7"
               : "the .NET 11 runtime and the Windows App Runtime 2.7";
     var rows = [first, second, third, fourth].map(function (row) {
@@ -789,12 +793,15 @@
     var remove = '<button class="nbtn"' + (installed ? "" : " disabled") + ">Remove</button>";
     var open = !installed ? '<button class="nbtn" style="margin-left:auto" disabled>Open Camera Tunnel</button>'
              : other ? '<button class="nbtn" style="margin-left:auto" disabled>Start Camera Tunnel</button>'
-             : running ? '<button class="nbtn" style="margin-left:auto"' + (view.r !== "ok" ? " disabled" : "") + ">Open Camera Tunnel</button>"
+             : running ? '<button class="nbtn" style="margin-left:auto"' + (lacking || nopanel ? " disabled" : "") + ">Open Camera Tunnel</button>"
              : '<button class="nbtn" style="margin-left:auto">Start Camera Tunnel</button>';
     var panelLine = nopanel
       ? '<p class="hint tone-amber">' + (installed
           ? "Camera Tunnel is installed without its panel. Everything else works: the icon, its menu, pause and the camera in the VM. To add the panel, start cameratunnel-host.exe from its complete folder and press Reinstall."
           : "This file came without its panel folder, so Install puts Camera Tunnel on this PC without the panel. Everything else works: the icon, its menu, pause and the camera in the VM. For the panel, start the file from its complete folder.") + "</p>"
+      : fileonly
+      ? '<p class="hint tone-amber">This file came without its panel folder, so ' + (view.h === "older" ? "Update" : "Reinstall") +
+        " from it removes the installed panel. Everything else keeps working: the icon, its menu, pause and the camera in the VM. To keep the panel, start the file from its complete folder.</p>"
       : "";
     var tone = !installed || !running ? "grey" : (host ? host.tone : "grey");
     return '<div class="window"><div class="titlebar">' + icon(tone, 16, "host") + "<span>Camera Tunnel</span>" +
@@ -908,11 +915,13 @@
     document.getElementById("host-panel-what").textContent = host
       ? "Left-click the tray icon. Opens above it; closes on Esc or when you click elsewhere."
       : "What the panel shows if it is opened (from the Start menu) while the program is not running.";
-    document.getElementById("host-panel").innerHTML = host && view.r !== "ok"
+    // The installed panel works in "fileonly": only the setup file lacks one.
+    var panelOk = view.r === "ok" || view.r === "fileonly";
+    document.getElementById("host-panel").innerHTML = host && !panelOk
       ? '<div class="note">No panel: ' + (view.r === "nopanel" ? "its folder is not there" : "its runtimes are missing") + ' (see “Panel runtimes” further down), so a left click opens the right-click menu instead.</div>'
       : hostPanel(host);
     document.getElementById("host-menu").innerHTML = host
-      ? menu(host.tone, host.menu, (view.r === "ok" ? ["*Open Camera Tunnel"]
+      ? menu(host.tone, host.menu, (panelOk ? ["*Open Camera Tunnel"]
           : view.r === "nopanel" ? ["~Open Camera Tunnel"] : ["~Open Camera Tunnel", "Get the runtimes…"])
           .concat([view.s === "paused" ? "Resume camera" : "Pause camera", "Open log", "-", "Quit"]))
       : '<div class="note">No menu: there is no icon to click.</div>';
@@ -925,12 +934,12 @@
     document.getElementById("host-toast").innerHTML = toasts();
 
     segment("seg-hostsetup", "h", Object.keys(HOST_SETUP).map(function (key) { return [key, HOST_SETUP[key].label]; }));
-    segment("seg-runtimes", "r", [["ok", "Installed"], ["missing", "Both missing"], ["net", ".NET missing"], ["war", "Windows App Runtime missing"], ["nopanel", "No panel folder"]]);
+    segment("seg-runtimes", "r", [["ok", "Installed"], ["missing", "Both missing"], ["net", ".NET missing"], ["war", "Windows App Runtime missing"], ["nopanel", "No panel folder"], ["fileonly", "Panel installed, not with this file"]]);
     segment("seg-copy", "c", [["file", "The setup file"], ["installed", "The installed copy"], ["removed", "The installed copy, after Remove"]]);
     segment("seg-other", "o", [["installed", "The installed one"], ["other", "Another copy"]]);
     segment("seg-result", "m", Object.keys(HOST_RESULTS).map(function (key) { return [key, HOST_RESULTS[key].label]; }));
     document.getElementById("host-uninstalled").innerHTML = hostUninstalled();
-    document.getElementById("host-rt-what").textContent = view.r === "ok" || view.r === "nopanel"
+    document.getElementById("host-rt-what").textContent = panelOk || view.r === "nopanel"
       ? "Opened by the Get the runtimes button, which is only there while a runtime is missing. Shown here as it looks at the end, when both are installed; use the Panel runtimes switch above for the other cases."
       : "Opened by the Get the runtimes button in the setup window, or by the same line in the icon's right-click menu. It stays open while you install; each line turns green by itself.";
     document.getElementById("host-rt").innerHTML = runtimesDialog();

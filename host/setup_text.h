@@ -30,6 +30,11 @@ struct SetupFacts {
 
     enum class Panel { Ready, NoFolder, NeedsDotNet, NeedsAppRuntime, NeedsBoth };
     Panel panel = Panel::Ready;
+    // A panel is installed, but this file came without one, so Update or
+    // Reinstall from it would remove the installed panel. `panel` is still the
+    // installed one's. Found in the round's code review; in the mockup since
+    // 2026-12-17.
+    bool fileWithoutPanel = false;
 
     // The result of the last button, shown in the advice line for a while.
     enum class Result { None, InstallFailed, DidNotStop, PanelOpen, RemoveFailed, Removed, StartFailed,

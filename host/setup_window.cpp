@@ -47,10 +47,10 @@ constexpr UINT_PTR kLookTimer = 2;
 constexpr DWORD kNoticeMs = 12'000;
 constexpr DWORD kLookMs = 2'000;
 
-const wchar_t kSetupClass[] = L"CameraTunnelHostSetup";
+const wchar_t* const kSetupClass = kSetupWindowClass;  // host/install.h
 const wchar_t kSetupMutex[] = L"Local\\CameraTunnelHostSetup";
 const wchar_t kSetupActivate[] = L"CameraTunnelHostSetupActivate";
-const wchar_t kRuntimesClass[] = L"CameraTunnelHostRuntimes";
+const wchar_t* const kRuntimesClass = kRuntimesWindowClass;
 const wchar_t kRuntimesMutex[] = L"Local\\CameraTunnelHostRuntimes";
 const wchar_t kRuntimesActivate[] = L"CameraTunnelHostRuntimesActivate";
 
@@ -80,13 +80,44 @@ std::vector<std::wstring> Words(const std::wstring& list) {
     return words;
 }
 
-// One window of this kind per session. Null if one is open already; it has
-// then been asked to come to the front.
-HANDLE TakeInstance(const wchar_t* mutexName, const wchar_t* className, const wchar_t* activateName) {
+HANDLE TryMutex(const wchar_t* mutexName) {
     const HANDLE mutex = CreateMutexW(nullptr, FALSE, mutexName);
     if (mutex && GetLastError() != ERROR_ALREADY_EXISTS) return mutex;
     if (mutex) CloseHandle(mutex);
-    if (const HWND open = FindWindowW(className, nullptr)) {
+    return nullptr;
+}
+
+// Whether the process behind a window runs this program's own file.
+bool SameProgramAs(HWND window) {
+    DWORD processId = 0;
+    GetWindowThreadProcessId(window, &processId);
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
+    if (!process) return true;  // cannot tell: treated as the same, so nothing is closed
+    wchar_t path[MAX_PATH * 2];
+    DWORD size = ARRAYSIZE(path);
+    const bool same = !QueryFullProcessImageNameW(process, 0, path, &size) ||
+                      SameFile(std::wstring(path, size), OwnExePath());
+    CloseHandle(process);
+    return same;
+}
+
+// One window of this kind per session. Null if one is open already; it has
+// then been asked to come to the front. One opened by another program file
+// (the installed copy's, while a new download is started) is asked to close
+// instead, so that the file just started is the one that shows: its
+// Install or Update is what the user is after.
+HANDLE TakeInstance(const wchar_t* mutexName, const wchar_t* className, const wchar_t* activateName) {
+    if (const HANDLE mutex = TryMutex(mutexName)) return mutex;
+    HWND open = FindWindowW(className, L"Camera Tunnel");
+    if (open && !SameProgramAs(open)) {
+        PostMessageW(open, WM_CLOSE, 0, 0);
+        for (int attempt = 0; attempt < 30; ++attempt) {  // up to 3 s
+            Sleep(100);
+            if (const HANDLE mutex = TryMutex(mutexName)) return mutex;
+        }
+        open = FindWindowW(className, L"Camera Tunnel");  // busy installing or removing: it stays
+    }
+    if (open) {
         DWORD processId = 0;
         GetWindowThreadProcessId(open, &processId);
         AllowSetForegroundWindow(processId);
@@ -383,6 +414,7 @@ struct Looked {
     uint32_t installedVersion = 0;
     HostReport host;
     PanelCheck panel;
+    bool fileWithoutPanel = false;  // a panel is installed; this file has none to replace it with
     bool signIn = true;  // what the check box shows
 };
 
@@ -396,6 +428,11 @@ Looked LookNow(bool ownCopy) {
     // The panel that counts: the installed one once there is one, else the one
     // that came with this file.
     looked.panel = CheckPanel(looked.installed || ownCopy ? installed : OwnExePath());
+    if (looked.installed && !ownCopy && looked.panel.folder) {
+        const std::wstring own = PanelPathBeside(OwnExePath());
+        const DWORD ownPanel = own.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(own.c_str());
+        looked.fileWithoutPanel = ownPanel == INVALID_FILE_ATTRIBUTES || (ownPanel & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    }
     looked.signIn = looked.installed ? AutostartEnabled() : AutostartWanted();
     return looked;
 }
@@ -449,7 +486,7 @@ private:
     // own (the installed copy shows the window); other (the program that
     // runs is not the installed one); off, idle, live, paused or
     // problem for the program; ready, nopanel, missing, net or war for the
-    // panel; and a result: installfail, nostop, panelopen, removefail,
+    // panel; fileonly (a panel is installed, this file has none); and a result: installfail, nostop, panelopen, removefail,
     // removedmsg, startfail, savefail.
     void Demo() {
         demoFacts_.installation = SetupFacts::Installation::NotInstalled;
@@ -481,6 +518,7 @@ private:
             else if (word == L"missing") demoFacts_.panel = P::NeedsBoth;
             else if (word == L"net") demoFacts_.panel = P::NeedsDotNet;
             else if (word == L"war") demoFacts_.panel = P::NeedsAppRuntime;
+            else if (word == L"fileonly") demoFacts_.fileWithoutPanel = true;
             else if (word == L"installfail") demoFacts_.result = R::InstallFailed;
             else if (word == L"nostop") demoFacts_.result = R::DidNotStop;
             else if (word == L"panelopen") demoFacts_.result = R::PanelOpen;
@@ -525,6 +563,7 @@ private:
         else if (!panel.dotNet && !panel.appRuntime) facts.panel = SetupFacts::Panel::NeedsBoth;
         else if (!panel.dotNet) facts.panel = SetupFacts::Panel::NeedsDotNet;
         else if (!panel.appRuntime) facts.panel = SetupFacts::Panel::NeedsAppRuntime;
+        facts.fileWithoutPanel = looked_.fileWithoutPanel;
         facts.result = noticeOn_ ? result_ : SetupFacts::Result::None;
         facts.removing = busy_ == Job::Remove || busy_ == Job::OpenPanel;
         return facts;
@@ -1032,7 +1071,7 @@ bool SetupDemoKnown(const std::wstring& demo) {
     static const wchar_t* const known[] = {
         L"notinstalled", L"installing", L"installed", L"justinstalled", L"older", L"removed", L"own", L"other",
         L"off", L"idle", L"live", L"paused", L"problem", L"ready", L"nopanel", L"missing", L"net",
-        L"war", L"installfail", L"nostop", L"panelopen", L"removefail", L"removedmsg", L"startfail",
+        L"war", L"fileonly", L"installfail", L"nostop", L"panelopen", L"removefail", L"removedmsg", L"startfail",
         L"savefail"};
     const std::vector<std::wstring> words = Words(demo);
     if (words.empty()) return false;

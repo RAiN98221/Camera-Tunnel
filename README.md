@@ -72,7 +72,7 @@ Everything lands in `build\bin\Release\`, the panel in its `panel\` subfolder. T
 
 ## Install
 
-**Host** (no administrator rights needed): double-click `build\bin\Release\cameratunnel-host.exe` and press **Install**. (A copy elsewhere works too, if its `panel` folder is beside it; without that folder Camera Tunnel is installed without the panel and the window says so.) From a prompt, `cameratunnel-host.exe --install` does the same.
+**Host** (no administrator rights needed): double-click `build\bin\Release\cameratunnel-host.exe` and press **Install**. (A copy elsewhere works too, if its `panel` folder is beside it; without that folder Camera Tunnel is installed without the panel and the window says so. Update or Reinstall from such a copy removes a panel that is already installed; the window warns of that first.) From a prompt, `cameratunnel-host.exe --install` does the same.
 
 This copies the program and the panel to `%LOCALAPPDATA%\Programs\Camera Tunnel\`, adds "Camera Tunnel" to the Start menu and to Settings > Apps > Installed apps, sets the program to start when you sign in (it appears as "Camera Tunnel Host" under Startup apps in Task Manager) and starts it. The Start menu entry opens the panel, and starts the program first if you had quit it; if the panel cannot run on this PC, it opens the setup window instead, which says why. Windows 11 puts a new tray icon in the overflow area (the small arrow next to the clock); drag it out to keep it visible.
 

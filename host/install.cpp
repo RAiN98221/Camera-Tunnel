@@ -10,6 +10,8 @@
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include <vector>
+
 namespace cameratunnel {
 
 namespace {
@@ -288,7 +290,55 @@ bool StartProgram(const std::wstring& exePath, const wchar_t* switches) {
     return true;
 }
 
+BOOL CALLBACK CollectWindow(HWND window, LPARAM param) {
+    wchar_t name[64];
+    if (GetClassNameW(window, name, ARRAYSIZE(name)) > 0 &&
+        (wcscmp(name, kSetupWindowClass) == 0 || wcscmp(name, kRuntimesWindowClass) == 0)) {
+        reinterpret_cast<std::vector<HWND>*>(param)->push_back(window);
+    }
+    return TRUE;
+}
+
+std::wstring ImageOf(HANDLE process) {
+    wchar_t path[MAX_PATH * 2];
+    DWORD size = ARRAYSIZE(path);
+    return QueryFullProcessImageNameW(process, 0, path, &size) ? std::wstring(path, size) : std::wstring();
+}
+
 }  // namespace
+
+bool CloseWindowsOf(const std::wstring& exePath, unsigned long waitMs) {
+    if (exePath.empty()) return true;
+    std::vector<HWND> windows;
+    EnumWindows(CollectWindow, reinterpret_cast<LPARAM>(&windows));
+    const DWORD self = GetCurrentProcessId();
+    std::vector<HANDLE> closing;
+    for (const HWND window : windows) {
+        DWORD id = 0;
+        GetWindowThreadProcessId(window, &id);
+        if (id == 0 || id == self) continue;
+        const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, id);
+        if (!process) continue;
+        // Only the ones running from that file: another program's window of
+        // the same name, or a copy elsewhere, is none of this.
+        if (SameFile(ImageOf(process), exePath)) {
+            PostMessageW(window, WM_CLOSE, 0, 0);
+            closing.push_back(process);
+        } else {
+            CloseHandle(process);
+        }
+    }
+    bool allGone = true;
+    const ULONGLONG deadline = GetTickCount64() + waitMs;
+    for (const HANDLE process : closing) {
+        const ULONGLONG now = GetTickCount64();
+        const DWORD left = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+        if (WaitForSingleObject(process, left) != WAIT_OBJECT_0) allGone = false;
+        CloseHandle(process);
+    }
+    if (!allGone) Log("a setup window of the installed copy did not close (it may be installing or removing)");
+    return allGone;
+}
 
 std::wstring ShortcutPath() {
     std::wstring path;
@@ -367,6 +417,10 @@ InstallResult Install() {
         Log("install: FAILED, the running copy did not stop; nothing was changed");
         return InstallResult::DidNotStop;
     }
+    // The installed file is also held open by the installed copy's setup
+    // window or runtimes dialog, if one is open (the Start menu and the tray
+    // open them). They show nothing that will still be true afterwards.
+    if (!SameFile(self, target)) CloseWindowsOf(target, 5000);
     SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
     bool panelOk = true;
     if (!SameFile(self, target)) {
@@ -442,6 +496,7 @@ RemoveResult Uninstall() {
         Log("uninstall: FAILED, the running copy did not stop; nothing was changed");
         return RemoveResult::DidNotStop;
     }
+    CloseWindowsOf(target, 5000);  // as in Install; never this process's own window
 
     // The panel first: it is the one thing that can be in use. If it is,
     // everything else stays as it is, the entry under Installed apps included,
@@ -457,10 +512,9 @@ RemoveResult Uninstall() {
         }
     }
 
-    const bool entryGone = SetAutostart(false, L"");
-    DeleteSettings();  // after SetAutostart, which records the choice there
-    const bool shortcutGone = RemoveShortcut();
-
+    // Then the program file, before any entry or setting: if it cannot go, the
+    // rest stays as it is, the user's settings included, and Remove can be
+    // used again.
     bool fileGone = true;
     bool movedAside = false;
     if (SameFile(OwnExePath(), target)) {
@@ -488,25 +542,34 @@ RemoveResult Uninstall() {
             Sleep(100);
         }
     }
+    if (!fileGone) {
+        Log("uninstall: FAILED, the program file %s could not be removed (it is in use); the panel is "
+            "removed, the rest was left in place. Remove again once it is closed",
+            PathForLog(target).c_str());
+        return RemoveResult::Incomplete;
+    }
+
+    const bool entryGone = SetAutostart(false, L"");
+    DeleteSettings();  // after SetAutostart, which records the choice there
+    const bool shortcutGone = RemoveShortcut();
     // Only if it is empty: anything else in it is not this program's. A folder
     // that is some process's current one cannot be removed, and it is this
     // process's when the Start menu shortcut started it, so that is changed first.
-    if (fileGone && !dir.empty()) {
+    if (!dir.empty()) {
         wchar_t system[MAX_PATH];
         const UINT length = GetSystemDirectoryW(system, ARRAYSIZE(system));
         if (length > 0 && length < ARRAYSIZE(system)) SetCurrentDirectoryW(system);
         RemoveDirectoryW(dir.c_str());
     }
 
-    // Last, and only once the rest is gone: while something is left, the entry
-    // under Installed apps is the way to try again.
-    const bool rest = entryGone && shortcutGone && fileGone;
-    const bool listingGone = rest && RemoveInstalledAppsEntry();
+    // Last. The program file is gone, so the entry's uninstall command could
+    // no longer run anything: it goes even if something above was left.
+    const bool rest = entryGone && shortcutGone;
+    const bool listingGone = RemoveInstalledAppsEntry();
     Log("uninstall: sign-in entry %s; Start menu shortcut %s; program file %s; panel removed; "
         "entry under Installed apps %s",
         entryGone ? "removed" : "NOT removed", shortcutGone ? "removed" : "NOT removed",
-        movedAside ? "moved to the log folder (it was running; the next install deletes it)"
-                   : fileGone ? "removed" : "NOT removed",
+        movedAside ? "moved to the log folder (it was running; the next install deletes it)" : "removed",
         listingGone ? "removed" : "left in place");
     return rest && listingGone ? RemoveResult::Done : RemoveResult::Incomplete;
 }

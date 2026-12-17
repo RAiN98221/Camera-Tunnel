@@ -171,7 +171,16 @@ SetupText DescribeSetup(const SetupFacts& facts) {
     }
 
     // The line about the panel. Not after Remove: then nothing more is to be done here.
-    if (!gone && lacking) {
+    // A warning that a button would remove the installed panel comes first.
+    const bool fileWithoutPanel = facts.fileWithoutPanel && installed && !facts.ownCopy && !gone;
+    if (fileWithoutPanel) {
+        text.hasPanelNote = true;
+        text.panelNote = std::wstring(L"This file came without its panel folder, so ") +
+                         (older ? L"Update" : L"Reinstall") +
+                         L" from it removes the installed panel. Everything else keeps working: the icon, its "
+                         L"menu, pause and the camera in the VM. To keep the panel, start the file from its "
+                         L"complete folder.";
+    } else if (!gone && lacking) {
         const wchar_t* needs = facts.panel == Panel::NeedsDotNet       ? L"the .NET 11 runtime"
                                : facts.panel == Panel::NeedsAppRuntime ? L"the Windows App Runtime 2.7"
                                                                        : L"the .NET 11 runtime and the Windows App Runtime 2.7";

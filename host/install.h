@@ -42,6 +42,18 @@ inline constexpr const wchar_t* kRemovedExeNames[] = {
     L"cameratunnel-host.removed-3.exe",
 };
 
+// The window classes of the setup window and the "Runtimes for the panel"
+// dialog (host/setup_window), so that Install and Remove can find the ones
+// that hold the installed program file open.
+inline constexpr wchar_t kSetupWindowClass[] = L"CameraTunnelHostSetup";
+inline constexpr wchar_t kRuntimesWindowClass[] = L"CameraTunnelHostRuntimes";
+
+// Asks every setup window and runtimes dialog that runs from the given program
+// file (compared as files), other than this process's own, to close, and
+// waits up to `waitMs` for their processes to end. True if none is left. A
+// window in the middle of an install or a removal does not close.
+bool CloseWindowsOf(const std::wstring& exePath, unsigned long waitMs);
+
 // Full path of the Start menu shortcut; empty if the folder cannot be found.
 std::wstring ShortcutPath();
 

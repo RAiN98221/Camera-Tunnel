@@ -232,7 +232,18 @@ int OpenForTheUser(HINSTANCE module) {
     // from a download folder), or the panel cannot start here, the setup
     // window says what is going on instead.
     if (HostRunning()) {
-        if (!AskHost().installedCopy) return RunSetupWindow(module, plain);
+        // A copy that has just started (at sign-in, or by a click a moment
+        // ago) makes its pipe a moment after its mutex, so an answer is
+        // waited for, up to five seconds. Only an answer from another copy sends the
+        // user to the setup window; with none at all the panel opens and says
+        // what it sees.
+        const ULONGLONG deadline = GetTickCount64() + 5000;
+        HostReport host = AskHost(1000);
+        while (!host.answered && HostRunning() && GetTickCount64() < deadline) {
+            Sleep(200);
+            host = AskHost(1000);
+        }
+        if (host.answered && !host.installedCopy) return RunSetupWindow(module, plain);
     } else if (!StartHostProgram(self)) {
         Log("started from the Start menu: cannot start the host program (error %lu)",
             GetLastError());

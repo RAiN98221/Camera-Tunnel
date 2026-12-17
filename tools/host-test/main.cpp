@@ -118,6 +118,22 @@ int Text() {
     removed.ownCopy = true;
     PrintSetup("removed by the installed copy", removed);
     PrintSetup("no panel folder", facts(I::NotInstalled, H::NotRunning, P::NoFolder));
+    SetupFacts fileOnly = facts(I::Older, H::Idle);
+    fileOnly.fileWithoutPanel = true;
+    PrintSetup("panel installed, not with this file (older)", fileOnly);
+    Check(DescribeSetup(fileOnly).hasPanelNote &&
+              DescribeSetup(fileOnly).panelNote.find(L"Update from it removes the installed panel") !=
+                  std::wstring::npos,
+          "Update warns that it removes the installed panel");
+    Check(DescribeSetup(fileOnly).rows[3].value == L"Ready", "the Panel line stays the installed panel's");
+    fileOnly.installation = I::Installed;
+    Check(DescribeSetup(fileOnly).panelNote.find(L"Reinstall from it") != std::wstring::npos,
+          "Reinstall warns the same way");
+    fileOnly.ownCopy = true;
+    Check(!DescribeSetup(fileOnly).hasPanelNote, "no warning in the installed copy's own window");
+    fileOnly.ownCopy = false;
+    fileOnly.installation = I::NotInstalled;
+    Check(!DescribeSetup(fileOnly).hasPanelNote, "no warning with nothing installed");
     PrintSetup("needs .NET", facts(I::Installed, H::Idle, P::NeedsDotNet));
     PrintSetup("needs the Windows App Runtime", facts(I::Installed, H::Idle, P::NeedsAppRuntime));
     PrintSetup("needs both", facts(I::Installed, H::Idle, P::NeedsBoth));
