@@ -166,7 +166,7 @@ The DLL is loaded by the Windows camera service (Frame Server, running as LOCAL 
 
 Nothing can be tested end to end from the host alone. The guest half runs inside the VM, which Claude cannot operate.
 
-- Hand files to the VM by putting them in `E:\Projects\Camera Tunnel\` on the host (the user chose this folder on 2026-12-16; do not use `F:\camera-tunnel\` any more). Drive E is shared folder E in the VM, but the user copies the folder into the VM by hand, so tell them when its contents change.
+- Hand files to the VM by putting them in `E:\Projects\Camera Tunnel\Guest\` on the host (the user chose `E:\Projects\Camera Tunnel\` on 2026-12-16 and on 2026-12-17 asked for only a `Host` and a `Guest` folder in it, plus `READ ME.txt`; no folders of older versions: git history has them). Drive E is shared folder E in the VM, but the user copies the folder into the VM by hand, so tell them when its contents change.
 - **The host program is released there too** (asked for by the user on 2026-12-17): `E:\Projects\Camera Tunnel\Host\` holds `cameratunnel-host.exe` and its `panel` folder, copied from `build\bin\Release\` (both, together; check the copies against the build by hash) whenever a host change is finished, and `READ ME.txt` there says how to install or update from it. The user installs from there by double-clicking it on the PC and pressing Update.
 - The user runs anything inside the VM and reports the output. Give exact commands, and say when admin is needed.
 - Guest DLL on the host: `build\bin\Release\source-test.exe [seconds] [typeIndex] [--allocator]`. The host cannot reach its own VMCI listener, so this only exercises the placeholder path.
