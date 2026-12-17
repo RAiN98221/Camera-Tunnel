@@ -274,6 +274,6 @@ What it adds:
 | 2. Start modes and install extras | Done, approved (`745e013`) |
 | 3. Setup window, runtimes dialog, tray changes | Done, approved (`7057cd6`) |
 | 4. Docs and hand-off | Done, approved (`4d1ca58`) |
-| 5. Review of the whole round (`/code-review medium` and `/security-review`, the user's choice) | Done: four fixes, no security finding |
+| 5. Review of the whole round (`/code-review medium` and `/security-review`, the user's choice) | Done, approved (`dd2a876`): four fixes, no security finding |
 
-Not installed yet: the host and the VM still run 1.1.0. The VM gets its new file once, in increment 4; the host is updated by double-clicking the build's `cameratunnel-host.exe` and pressing Update.
+Installed on the host on 2026-12-17 at the user's request (1.2.0, with `--install` from the build folder, the same code as the setup window's Update). The user installed the 1.2.0 VM app the same day.
