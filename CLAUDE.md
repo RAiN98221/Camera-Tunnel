@@ -13,7 +13,7 @@ Stated by the user on 2026-12-16.
 - **Mockup before UI code.** Any user interface work starts with a mockup (an interactive, self-contained web page under `docs/mockups/`). No UI code is written until the user has signed the mockup off.
 - **Review after every code increment.** Each increment ends with a standard code review (`/code-review medium`) of that increment's changes; fix the findings and report them before the next increment. **No security review per increment** (changed by the user on 2026-12-17, during increment 3 of the host setup round): the security review runs once, over the whole plan's changes, when its implementation is done.
 - **Stop after every increment** (added by the user on 2026-12-16): once an increment is built, checked, reviewed and reported, wait for the user's approval before starting the next one.
-- **A review increment ends each round:** a maximum-level code review (`/code-review max`) and the security review (`/security-review`) over everything the round changed.
+- **A review increment ends each round:** a code review and the security review (`/security-review`) over everything the round changed. The code review was at the maximum level (`/code-review max`, about two hours) until the user lowered it on 2026-12-17: for the host setup round it is `/code-review medium` over the whole round's changes.
 - **Commit and push after every increment** (asked for by the user on 2026-12-17; before that it was "only when asked"): one commit per increment, made once its checks and its code review are through and the fixes are in, pushed to `origin/main`, and named in the report. Scan the changes for personal details first (see "The repo is public" below). Outside an increment, commit and push only when asked.
 
 ## How it works

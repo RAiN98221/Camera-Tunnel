@@ -255,3 +255,25 @@ Not yet done for this round:
 - **Installed on the host and in the VM** (2026-12-17). The camera works in the Camera app and Google Meet, and the VM window shows the state correctly after one fix (the camera's name as Windows lists it; see [PLAN-UI.md](PLAN-UI.md)).
 - **Not yet checked in the VM:** pause and resume, the notifications, the three `status-test.exe` checks, a VM restart, and Remove. The checks for the user are listed under Verification and in the Status section of [PLAN-UI.md](PLAN-UI.md).
 - The open checks 1 to 6 above still stand.
+
+## Host setup round (version 1.2)
+
+Started 2026-12-17, planned and tracked in the Status section of [PLAN-UI.md](PLAN-UI.md); the mockup additions are signed off. Why: the host program could only be installed from a command line and had no Start menu entry, so after Quit it could only be started from a hidden folder.
+
+What it adds:
+
+- **Setup window** in `cameratunnel-host.exe`: double-clicking the file anywhere but in its installed folder opens it, with Install, Update, Reinstall, Remove, Open or Start, and the sign-in checkbox. No administrator rights.
+- **Start menu entry and Installed apps entry.** The Start menu entry opens the panel (starting the program if needed); the sign-in entry starts the program with `--run`.
+- **The panel's two Microsoft runtimes** are checked: the setup window and the tray menu say when one is missing, and a dialog opens Microsoft's page for it.
+- **Blue dot for ready** on both sides' tray icons and the panel's badge.
+- **Windows DLLs from the system folder only, also their own dependencies,** in both programs (a gap found in this round: a planted `SspiCli.dll` was loaded).
+
+| Increment | State |
+|---|---|
+| 1. Blue for ready, version 1.2.0, mockup additions | Done, approved (`f956de1`) |
+| 2. Start modes and install extras | Done, approved (`745e013`) |
+| 3. Setup window, runtimes dialog, tray changes | Done, approved (`7057cd6`) |
+| 4. Docs and hand-off | Done |
+| 5. Review of the whole round (`/code-review medium` and `/security-review`, the user's choice) | To do |
+
+Not installed yet: the host and the VM still run 1.1.0. The VM gets its new file once, in increment 4; the host is updated by double-clicking the build's `cameratunnel-host.exe` and pressing Update.
