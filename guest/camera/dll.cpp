@@ -1,5 +1,6 @@
 // DLL entry points for cameratunnel-guest.dll: COM class factory and
 // registration. The DLL is loaded by the Windows camera service.
+#include "common/admin_folder.h"
 #include "guest/camera/activator.h"
 #include "guest/camera/mf.h"
 #include "guest/ids.h"
@@ -15,17 +16,33 @@ HMODULE g_module = nullptr;
 
 const wchar_t kClsidKey[] = L"Software\\Classes\\CLSID\\{81B6B2C1-1DFC-4739-B30E-BFE030910C63}";
 
-// The log lives in %ProgramData%\CameraTunnel, which install-guest.cmd makes
-// writable for LOCAL SERVICE. If it cannot be opened, logging is a no-op.
+// The log lives in %ProgramData%\CameraTunnel, which the install makes
+// writable for LOCAL SERVICE (guest/app/setup.cpp). This runs as LOCAL SERVICE
+// or as the system, and any user can create a folder with that name when it
+// is missing, as a link to somewhere else if they like. So the log is written
+// only into the folder as the install made it; otherwise, or if the file
+// cannot be opened, logging is a no-op.
+//
+// The folder is checked once and then held open until the process ends (the
+// handle is never closed, on purpose): the logger opens the file by its path
+// for every line, and while the folder is held nobody can delete or rename
+// it and put another in its place. The installer never needs to: it moves
+// aside only folders that fail the check, and removes this one after it has
+// stopped the camera services.
 void EnsureLog() {
     static std::once_flag once;
     std::call_once(once, [] {
         wchar_t base[MAX_PATH] = L"C:\\ProgramData";
-        GetEnvironmentVariableW(L"ProgramData", base, ARRAYSIZE(base));
-        LogOpen(std::wstring(base) + L"\\CameraTunnel\\guest.log", false);
+        const DWORD length = GetEnvironmentVariableW(L"ProgramData", base, ARRAYSIZE(base));
+        if (length >= ARRAYSIZE(base)) return;  // too long to be the real one
+        const std::wstring folder = std::wstring(base) + L"\\CameraTunnel";
+        HANDLE held = INVALID_HANDLE_VALUE;
+        if (!IsAdministratorsFolder(folder, &held)) return;
+        LogOpen(folder + L"\\guest.log", false);
         wchar_t process[MAX_PATH] = L"?";
         GetModuleFileNameW(nullptr, process, ARRAYSIZE(process));
-        Log("camera DLL loaded into %ls", process);
+        process[ARRAYSIZE(process) - 1] = L'\0';
+        Log("camera DLL loaded into %s", Utf8(process).c_str());
     });
 }
 

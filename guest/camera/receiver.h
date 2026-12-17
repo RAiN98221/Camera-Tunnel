@@ -46,6 +46,7 @@ private:
     uint32_t fps_ = 0;
     std::thread thread_;
     HANDLE stopEvent_ = nullptr;
+    std::atomic<bool> stopping_{false};  // set by Stop; ends the thread's socket calls
     std::atomic<SOCKET> socket_{INVALID_SOCKET};
     std::string lastReport_;
 

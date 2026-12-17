@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(CameraTunnel VERSION 0.1.0 LANGUAGES CXX)
+project(CameraTunnel VERSION 1.1.0 LANGUAGES CXX)  # keep in step with common/version.h
 
 if(NOT MSVC)
     message(FATAL_ERROR "Camera Tunnel builds with MSVC on Windows only.")
@@ -31,16 +31,21 @@ if(NOT EXISTS "${VMCI_SDK_INCLUDE}/vmci_sockets.h")
     message(WARNING "vmci_sockets.h not found in ${VMCI_SDK_INCLUDE}; set VMCI_SDK_INCLUDE.")
 endif()
 
-# Shared code: the wire format, the VMCI socket wrapper and the logger.
-add_library(cameratunnel-common STATIC common/vmci_socket.cpp common/log.cpp)
+# Shared code: the wire format, the VMCI socket wrapper, the logger, the check
+# on the VM's log folder and the "more rights than the desktop" test.
+add_library(cameratunnel-common STATIC
+    common/vmci_socket.cpp common/log.cpp common/status_query.cpp common/admin_folder.cpp
+    common/desktop_rights.cpp)
 target_include_directories(cameratunnel-common
     PUBLIC "${CMAKE_SOURCE_DIR}"
     PRIVATE "${VMCI_SDK_INCLUDE}")
-target_link_libraries(cameratunnel-common PUBLIC ws2_32)
+target_link_libraries(cameratunnel-common PUBLIC ws2_32 advapi32 user32 wtsapi32)
 
 add_subdirectory(tools/vmci-spike)       # step 2
 
 add_subdirectory(host)                   # step 3
 add_subdirectory(guest/camera)           # step 4
-add_subdirectory(guest/setup)            # step 4
+add_subdirectory(guest/app)              # the VM app: window, tray icon and installer
 add_subdirectory(tools/source-test)      # developer test for the guest DLL
+add_subdirectory(tools/status-test)      # asks the host program for its status, from the VM
+add_subdirectory(tools/guest-app-test)   # developer test for the VM app

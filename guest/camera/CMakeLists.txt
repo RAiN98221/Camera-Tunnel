@@ -4,6 +4,7 @@ add_library(cameratunnel-guest SHARED
     media_source.cpp
     media_stream.cpp
     receiver.cpp
+    camera.rc               # version information
     cameratunnel-guest.def)
 target_link_libraries(cameratunnel-guest PRIVATE
     cameratunnel-common

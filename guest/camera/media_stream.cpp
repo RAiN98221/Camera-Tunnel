@@ -11,15 +11,9 @@ namespace cameratunnel {
 
 namespace {
 
-struct Size {
-    UINT32 width;
-    UINT32 height;
-};
-
-// Advertised formats, all NV12 at 30 fps. The first is the default. Every
-// size here is one the host's NVIDIA Broadcast camera offers natively.
-constexpr Size kSizes[] = {{1920, 1080}, {1280, 720}, {960, 540}, {640, 480}, {640, 360}};
-constexpr UINT32 kFps = 30;
+// The advertised formats are kVideoSizes (common/protocol.h), all NV12 at
+// kVideoFps. The first is the default.
+constexpr UINT32 kFps = kVideoFps;
 constexpr LONGLONG kFrameDuration100ns = 10'000'000 / kFps;
 constexpr auto kFrameInterval = std::chrono::nanoseconds(1'000'000'000 / kFps);
 constexpr uint32_t kLiveWaitMs = 100;
@@ -29,7 +23,7 @@ constexpr DWORD kAllocatorSamples = 10;
 constexpr uint8_t kPlaceholderLuma = 40;
 constexpr uint8_t kNeutralChroma = 128;
 
-HRESULT CreateType(const Size& size, IMFMediaType** type) {
+HRESULT CreateType(const VideoSize& size, IMFMediaType** type) {
     ComPtr<IMFMediaType> t;
     CT_RETURN_IF_FAILED(MFCreateMediaType(&t));
     CT_RETURN_IF_FAILED(t->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
@@ -76,13 +70,13 @@ HRESULT MediaStream::RuntimeClassInitialize(IMFMediaSource* source) {
     CT_RETURN_IF_FAILED(SetStreamAttributes(attributes_.Get()));
     CT_RETURN_IF_FAILED(MFCreateEventQueue(&queue_));
 
-    ComPtr<IMFMediaType> types[ARRAYSIZE(kSizes)];
-    IMFMediaType* rawTypes[ARRAYSIZE(kSizes)] = {};
-    for (size_t i = 0; i < ARRAYSIZE(kSizes); ++i) {
-        CT_RETURN_IF_FAILED(CreateType(kSizes[i], &types[i]));
+    ComPtr<IMFMediaType> types[ARRAYSIZE(kVideoSizes)];
+    IMFMediaType* rawTypes[ARRAYSIZE(kVideoSizes)] = {};
+    for (size_t i = 0; i < ARRAYSIZE(kVideoSizes); ++i) {
+        CT_RETURN_IF_FAILED(CreateType(kVideoSizes[i], &types[i]));
         rawTypes[i] = types[i].Get();
     }
-    CT_RETURN_IF_FAILED(MFCreateStreamDescriptor(0, ARRAYSIZE(kSizes), rawTypes, &descriptor_));
+    CT_RETURN_IF_FAILED(MFCreateStreamDescriptor(0, ARRAYSIZE(kVideoSizes), rawTypes, &descriptor_));
     CT_RETURN_IF_FAILED(SetStreamAttributes(descriptor_.Get()));
 
     ComPtr<IMFMediaTypeHandler> handler;
@@ -328,6 +322,16 @@ bool MediaStream::IsRunning() {
 
 HRESULT MediaStream::StartLocked(IMFMediaType* type) {
     if (!queue_) return MF_E_SHUTDOWN;
+    if (type) {
+        // Only a size this camera offers. Every buffer below is made for the
+        // size in the type, and the host is asked for it, so a type from
+        // outside the list is refused before anything is changed or stored.
+        UINT32 width = 0, height = 0;
+        if (FAILED(MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &width, &height)) ||
+            !IsVideoSize(width, height)) {
+            return MF_E_INVALIDMEDIATYPE;
+        }
+    }
     if (state_ != MF_STREAM_STATE_STOPPED) {
         // Restart, possibly with another format.
         receiver_.Stop();
@@ -339,7 +343,7 @@ HRESULT MediaStream::StartLocked(IMFMediaType* type) {
     if (!currentType_) return MF_E_NOT_INITIALIZED;
 
     CT_RETURN_IF_FAILED(MFGetAttributeSize(currentType_.Get(), MF_MT_FRAME_SIZE, &width_, &height_));
-    if (width_ == 0 || height_ == 0 || width_ % 2 != 0 || height_ % 2 != 0) return MF_E_INVALIDMEDIATYPE;
+    if (!IsVideoSize(width_, height_)) return MF_E_INVALIDMEDIATYPE;
 
     if (allocator_) {
         const HRESULT hr = allocator_->InitializeSampleAllocator(kAllocatorSamples, currentType_.Get());

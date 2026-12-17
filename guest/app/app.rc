@@ -1,0 +1,49 @@
+// Icons, version information and the embedded camera DLL for
+// cameratunnel-guest.exe. The icons are drawn by scripts/make-icons.ps1; their
+// paths are from the repo root. The DLL is found in the build's output folder
+// (guest/app/CMakeLists.txt adds it to the search path).
+#include <winver.h>
+
+#include "common/version.h"
+#include "guest/app/resource.h"
+
+IDI_APP              ICON "assets/app.ico"
+IDI_READY_ON_DARK    ICON "assets/vm-ready-on-dark.ico"
+IDI_READY_ON_LIGHT   ICON "assets/vm-ready-on-light.ico"
+IDI_LIVE_ON_DARK     ICON "assets/vm-live-on-dark.ico"
+IDI_LIVE_ON_LIGHT    ICON "assets/vm-live-on-light.ico"
+IDI_PAUSED_ON_DARK   ICON "assets/vm-paused-on-dark.ico"
+IDI_PAUSED_ON_LIGHT  ICON "assets/vm-paused-on-light.ico"
+IDI_PROBLEM_ON_DARK  ICON "assets/vm-problem-on-dark.ico"
+IDI_PROBLEM_ON_LIGHT ICON "assets/vm-problem-on-light.ico"
+
+IDR_CAMERA_DLL RCDATA "cameratunnel-guest.dll"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION CAMERATUNNEL_VERSION_MAJOR, CAMERATUNNEL_VERSION_MINOR, CAMERATUNNEL_VERSION_PATCH, 0
+PRODUCTVERSION CAMERATUNNEL_VERSION_MAJOR, CAMERATUNNEL_VERSION_MINOR, CAMERATUNNEL_VERSION_PATCH, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            // Windows shows FileDescription as the program's name in the
+            // administrator prompt and under Startup apps.
+            VALUE "FileDescription", "Camera Tunnel"
+            VALUE "ProductName", "Camera Tunnel"
+            VALUE "InternalName", "cameratunnel-guest"
+            VALUE "OriginalFilename", "cameratunnel-guest.exe"
+            VALUE "FileVersion", CAMERATUNNEL_VERSION_STRING
+            VALUE "ProductVersion", CAMERATUNNEL_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END
