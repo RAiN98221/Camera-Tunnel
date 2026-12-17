@@ -4,7 +4,7 @@ Makes the host's NVIDIA Broadcast camera usable inside a VMware Workstation Wind
 
 Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status section when a step finishes.
 
-User interface round (approved 2026-12-16; built, not yet run in the VM): [docs/PLAN-UI.md](docs/PLAN-UI.md), with its own Status section. The mockup, [docs/mockups/ui.html](docs/mockups/ui.html), is the specification for layout, wording, states and icons.
+User interface round (approved 2026-12-16; installed on the host and in the VM on 2026-12-17, VM checks still open): [docs/PLAN-UI.md](docs/PLAN-UI.md), with its own Status section. The mockup, [docs/mockups/ui.html](docs/mockups/ui.html), is the specification for layout, wording, states and icons.
 
 ## How the user wants work done
 
@@ -135,6 +135,7 @@ The DLL is loaded by the Windows camera service (Frame Server, running as LOCAL 
 - The tray icon and the window are single-instance per session through named objects (`paths.h`). Another program can take those names; that may only ever be a nuisance, so nothing with rights depends on them.
 - What the host answers on the status channel is only printed: never used as a size, an index or a divisor.
 - Sign-in start: one all-users entry (`HKLM\...\Run`, value "Camera Tunnel", `"<exe>" --tray --signin`), plus a per-user switch (`HKCU\Software\CameraTunnel`, `TrayAtSignIn`) and Windows' own Startup apps switch. None of them affects the camera.
+- Windows lists the camera under its name plus a note of its own: `NVIDIA Broadcast (Host) (Windows Virtual Camera)` on English Windows 11 (seen in the VM on 2026-12-17; apps show that name too). A name from Windows' camera list is compared with `IsCameraName` (`guest/app/state.h`), never exactly. `guest-app-test.exe state` prints what the VM app compares and every camera name and device address Windows returns.
 - All wording is in `guest/app/text.cpp` and follows the mockup.
 
 ## Rules for the host program's control parts

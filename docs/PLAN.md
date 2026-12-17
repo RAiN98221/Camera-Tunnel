@@ -252,6 +252,6 @@ Every code step ended with a code review and a security review; the findings and
 
 Not yet done for this round:
 
-- **Nothing of it is installed.** The host still runs the first round's build and the VM still has the first round's camera. Installing is the user's step, now that step 9 is done.
-- **Nothing of it has run in the VM.** The host cannot reach its own VMCI ports, so the status channel, the VM app's installer (which needs administrator rights) and the tray icon in the VM are untested there. The checks for the user are listed under Verification and in the Status section of [PLAN-UI.md](PLAN-UI.md).
+- **Installed on the host and in the VM** (2026-12-17). The camera works in the Camera app and Google Meet, and the VM window shows the state correctly after one fix (the camera's name as Windows lists it; see [PLAN-UI.md](PLAN-UI.md)).
+- **Not yet checked in the VM:** pause and resume, the notifications, the three `status-test.exe` checks, a VM restart, and Remove. The checks for the user are listed under Verification and in the Status section of [PLAN-UI.md](PLAN-UI.md).
 - The open checks 1 to 6 above still stand.
