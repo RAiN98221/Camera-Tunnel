@@ -6,6 +6,7 @@
 #include <dshow.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <condition_variable>
 #include <cstdlib>
 #include <cstring>
@@ -66,7 +67,10 @@ const VIDEOINFOHEADER* VideoInfo(const AM_MEDIA_TYPE& type) {
     return reinterpret_cast<const VIDEOINFOHEADER*>(type.pbFormat);
 }
 
-HRESULT FindDevice(const std::wstring& name, IBaseFilter** filter) {
+// Calls visit(name, moniker) for every camera until it returns true. S_OK if
+// one did, ERROR_NOT_FOUND if none did, or the error that stopped the listing.
+template <typename Visit>
+HRESULT ForEachCamera(Visit visit) {
     ComPtr<ICreateDevEnum> devices;
     HRESULT hr = CoCreateInstance(CLSID_SystemDeviceEnum, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_PPV_ARGS(&devices));
@@ -81,13 +85,24 @@ HRESULT FindDevice(const std::wstring& name, IBaseFilter** filter) {
         if (SUCCEEDED(moniker->BindToStorage(nullptr, nullptr, IID_PPV_ARGS(&properties)))) {
             VARIANT value;
             VariantInit(&value);
-            const bool match = SUCCEEDED(properties->Read(L"FriendlyName", &value, nullptr)) &&
-                               value.vt == VT_BSTR && value.bstrVal && name == value.bstrVal;
+            const bool named = SUCCEEDED(properties->Read(L"FriendlyName", &value, nullptr)) &&
+                               value.vt == VT_BSTR && value.bstrVal;
+            const bool stop = named && visit(std::wstring(value.bstrVal), moniker.Get());
             VariantClear(&value);
-            if (match) return moniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(filter));
+            if (stop) return S_OK;
         }
     }
     return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+}
+
+HRESULT FindDevice(const std::wstring& name, IBaseFilter** filter) {
+    HRESULT bound = E_FAIL;
+    const HRESULT hr = ForEachCamera([&](const std::wstring& found, IMoniker* moniker) {
+        if (found != name) return false;
+        bound = moniker->BindToObject(nullptr, nullptr, IID_PPV_ARGS(filter));
+        return true;
+    });
+    return hr == S_OK ? bound : hr;
 }
 
 // Picks the camera's format of that size (RGB32 preferred) and applies it.
@@ -127,6 +142,15 @@ bool SelectFormat(IAMStreamConfig* config, uint32_t width, uint32_t height, uint
 }
 
 }  // namespace
+
+std::vector<std::wstring> ListCameras() {
+    std::vector<std::wstring> names;
+    ForEachCamera([&](const std::wstring& name, IMoniker*) {
+        if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+        return false;
+    });
+    return names;
+}
 
 ComApartment::ComApartment() {
     initialized_ = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
@@ -244,8 +268,13 @@ Status Capture::Start(const std::wstring& deviceName, uint32_t width, uint32_t h
     Stop();
     if (!callback || fps == 0) return Status::UnsupportedFormat;
 
+    // While the camera cannot be opened and an app in the VM wants it, this is
+    // called every second; the reason is logged once in a while, not each time.
+    static LogLimiter failureLog(10'000);
     const auto fail = [this](Status status, const char* step, HRESULT hr) {
-        Log("capture: %s failed (0x%08lX)", step, static_cast<unsigned long>(hr));
+        if (failureLog.Allow()) {
+            Log("capture: %s failed (0x%08lX)", step, static_cast<unsigned long>(hr));
+        }
         Stop();
         return status;
     };
@@ -253,8 +282,10 @@ Status Capture::Start(const std::wstring& deviceName, uint32_t width, uint32_t h
     ComPtr<IBaseFilter> source;
     HRESULT hr = FindDevice(deviceName, &source);
     if (FAILED(hr)) {
-        Log("capture: camera \"%ls\" not found or could not be opened (0x%08lX)",
-            deviceName.c_str(), static_cast<unsigned long>(hr));
+        if (failureLog.Allow()) {
+            Log("capture: camera \"%s\" not found or could not be opened (0x%08lX)",
+                Utf8(deviceName).c_str(), static_cast<unsigned long>(hr));
+        }
         return Status::CameraUnavailable;
     }
 

@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace cameratunnel {
 
@@ -36,6 +37,10 @@ public:
 private:
     bool initialized_ = false;
 };
+
+// The DirectShow names of the cameras on this machine, in the system's order,
+// without duplicates. The calling thread needs a ComApartment.
+std::vector<std::wstring> ListCameras();
 
 class Capture {
 public:
