@@ -14,7 +14,7 @@ Stated by the user on 2026-12-16.
 - **Review after every code increment.** Each increment ends with a standard code review (`/code-review medium`) and a security review (`/security-review`) of that increment's changes; fix the findings and report them before the next increment.
 - **Stop after every increment** (added by the user on 2026-12-16): once an increment is built, checked, reviewed and reported, wait for the user's approval before starting the next one.
 - **A review increment ends each round:** a maximum-level code review (`/code-review max`) and a full security review over everything the round changed.
-- Commit and push only when asked.
+- **Commit and push after every increment** (asked for by the user on 2026-12-17; before that it was "only when asked"): one commit per increment, made once its checks and both reviews are through and the fixes are in, pushed to `origin/main`, and named in the report. Scan the changes for personal details first (see "The repo is public" below). Outside an increment, commit and push only when asked.
 
 ## How it works
 

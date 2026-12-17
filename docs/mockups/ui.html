@@ -18,6 +18,7 @@
     --dot-amber: #f5a300;
     --dot-red: #e5484d;
     --dot-grey: #8a8a8a;
+    --dot-blue: #2b88f0;
   }
   body[data-theme="light"] {
     --page: #e9edf2;
@@ -43,6 +44,7 @@
     --amber: #8a5300;  --amber-bg: #fff4ce;
     --red: #c42b1c;    --red-bg: #fde7e9;
     --grey: #5c5c5c;   --grey-bg: rgba(0, 0, 0, .07);
+    --blue: #005fb8;   --blue-bg: #dcebfb;
     --tile: #eeeeee;
   }
   body[data-theme="dark"] {
@@ -69,6 +71,7 @@
     --amber: #fce100;  --amber-bg: #433519;
     --red: #ff99a4;    --red-bg: #442726;
     --grey: #c8c8c8;   --grey-bg: rgba(255, 255, 255, .09);
+    --blue: #60cdff;   --blue-bg: #17324a;
     --tile: #36383c;
   }
 
@@ -111,6 +114,7 @@
   .tone-amber { --tone: var(--amber); --tone-bg: var(--amber-bg); --tone-dot: var(--dot-amber); }
   .tone-red   { --tone: var(--red);   --tone-bg: var(--red-bg);   --tone-dot: var(--dot-red); }
   .tone-grey  { --tone: var(--grey);  --tone-bg: var(--grey-bg);  --tone-dot: var(--dot-grey); }
+  .tone-blue  { --tone: var(--blue);  --tone-bg: var(--blue-bg);  --tone-dot: var(--dot-blue); }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tone-dot); flex: none; display: inline-block; }
 
   /* ---------- taskbar ---------- */
@@ -192,6 +196,8 @@
   .menu-item.status { color: var(--text2); font-size: 13px; }
   .menu-item.status:hover { background: none; }
   .menu-item.default { font-weight: 600; }
+  .menu-item.off { opacity: .45; }
+  .menu-item.off:hover { background: none; }
   .menu-sep { height: 1px; background: var(--stroke); margin: 4px 0; }
 
   /* ---------- notification ---------- */
@@ -242,6 +248,25 @@
   }
   .box.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
+  /* ---------- host setup window, Start menu, Installed apps ---------- */
+  .pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--text2); }
+  .check[data-toggle] { cursor: pointer; }
+  .applist {
+    width: 430px; background: var(--flyout); border: 1px solid var(--stroke); border-radius: 8px;
+    box-shadow: var(--shadow); padding: 6px; --knock: var(--flyout);
+  }
+  .applist-head { font-size: 12px; color: var(--text2); padding: 4px 8px 6px; }
+  .app-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 4px; }
+  .app-row .name { font-weight: 600; }
+  .app-row .sub { color: var(--text2); font-size: 12px; }
+  .app-row .end { margin-left: auto; color: var(--text2); font-size: 12px; }
+  .rt-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 6px 8px; padding: 10px 0 0; }
+  .rt-row .name { font-weight: 600; }
+  .rt-row .state { color: var(--tone); font-weight: 600; }
+  .rt-row .how { grid-column: 2 / 4; color: var(--text2); font-size: 12.5px; }
+  .win-text { margin: 0 0 4px; font-size: 13px; color: var(--text); }
+  .win-text.dim { color: var(--text2); margin-top: 12px; }
+
   /* ---------- icon sheet ---------- */
   .icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 12px; }
   .icon-card { border: 1px solid var(--stroke); border-radius: 8px; padding: 12px; }
@@ -272,7 +297,9 @@
     Pick a situation above and both sides change together. Everything written inside the mocked windows,
     menus, tooltips and notifications is the wording the real programs would use. This page imitates the
     Windows 11 look; the real controls will differ a little. The Pause button, the switches and the camera
-    list on the host panel are clickable.
+    list on the host panel are clickable. <b>Signed off on 2026-12-17:</b> a blue dot on the tray icons in the
+    ready state (see Icon design, or pick Idle); the host's setup window with its “Get the runtimes” dialog,
+    its Start menu entry and its entry under Installed apps (the last four boxes under Host PC).
   </p>
 
   <div class="columns">
@@ -302,6 +329,32 @@
         <h3>Notifications</h3>
         <p class="what" id="host-toast-what"></p>
         <div class="stage" id="host-toast"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Setup window</h3>
+        <p class="what">Double-click <code>cameratunnel-host.exe</code> anywhere but in its installed place, for example in a download folder. No administrator approval is needed: it installs for your account only. The checkbox is clickable.</p>
+        <div class="pick"><span>Camera Tunnel is</span><div class="seg" id="seg-hostsetup"></div></div>
+        <div class="pick"><span>Panel runtimes</span><div class="seg" id="seg-runtimes"></div></div>
+        <div class="stage" id="host-setup"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>“Get the runtimes” dialog</h3>
+        <p class="what" id="host-rt-what"></p>
+        <div class="stage" id="host-rt"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Start menu</h3>
+        <p class="what" id="host-start-what"></p>
+        <div class="stage" id="host-start"></div>
+      </div>
+
+      <div class="exhibit">
+        <h3>Settings &gt; Apps &gt; Installed apps</h3>
+        <p class="what" id="host-apps-what"></p>
+        <div class="stage" id="host-apps"></div>
       </div>
     </section>
 
@@ -341,11 +394,50 @@
   </section>
 
   <section class="side wide">
+    <h2>Signed off on 2026-12-17: when the panel's runtimes are missing</h2>
+    <p>The host program needs nothing but Windows. Its panel needs two runtimes from Microsoft, the .NET 11 runtime and the Windows App Runtime 2.7, which a new PC may not have. They are not bundled, so that Microsoft's updates keep them patched. Use the “Panel runtimes” switch above the host's setup window to see this:</p>
+    <ul class="plain">
+      <li><b>Setup window:</b> a fourth line, “Panel”, says “Ready” or what is missing (“Needs the .NET 11 runtime”, “Needs the Windows App Runtime 2.7”, or “Needs two Microsoft runtimes”). It is shown before Install as well, so you know beforehand.</li>
+      <li><b>An amber line</b> says what still works without the panel, and a <b>Get the runtimes…</b> button opens a small dialog (shown under the setup window).</li>
+      <li><b>The dialog</b> lists the two runtimes, each with “Installed” or “Missing”, one button per missing runtime that opens Microsoft's page for it in the browser, and a line saying which download to pick there (Microsoft's .NET page offers four similar ones). It follows by itself: when a runtime has been installed its line turns green, and when both are there it says the panel is ready. Nothing is downloaded or installed by Camera Tunnel itself.</li>
+      <li><b>Install is not held up, and asks nothing on the way:</b> pressing Install shows “Installing…” for a few seconds and then “Installed”, whether the runtimes are there or not. The Panel line and the amber line are there before, during and after, so what is still needed is always on screen. Everything but the panel works without the runtimes, and the panel starts working as soon as they are there. No reinstall is needed. (The Install button in the mockup is clickable; “Being installed” and “Just installed” are also in the switch above the window.)</li>
+      <li><b>Tray icon:</b> while the runtimes are missing a left click opens the right-click menu instead of an error message from Windows, and “Open Camera Tunnel” is greyed, in the menu and in the setup window.</li>
+      <li><b>What you cannot do meanwhile:</b> choose another camera or change the two switches; those are in the panel. Pause, Open log and Quit are in the menu.</li>
+    </ul>
+  </section>
+
+  <section class="side wide">
+    <h2>Signed off on 2026-12-17: a blue dot when ready</h2>
+    <p>Asked for by the user: in the icon design, ready was the only state without a colour.</p>
+    <ul class="plain">
+      <li><b>Tray icons, host and VM:</b> ready now has a blue dot, in the same place and size as the green, amber and red ones. See the first card under Icon design, and pick <b>Idle</b> above to see it on the two taskbars.</li>
+      <li><b>What follows the icon:</b> the panel's “Ready” badge and the status line at the top of the two right-click menus use the same blue instead of grey.</li>
+      <li><b>The plain outline with no dot stays</b> as the program's own icon where there is no state to show: the Start menu, Installed apps, and a window's title bar while nothing is installed or running.</li>
+      <li><b>Colours are then:</b> blue = ready, green = live, amber with a slash = paused, red = needs attention.</li>
+    </ul>
+  </section>
+
+  <section class="side wide">
+    <h2>Signed off on 2026-12-17: installing the host by double-click</h2>
+    <p>Asked for by the user after the first install: the host program had to be installed from a command line and could not be found in the Start menu. What this adds:</p>
+    <ul class="plain">
+      <li><b>Setup window:</b> double-clicking <code>cameratunnel-host.exe</code> outside its installed place opens the window shown under Host PC, with Install (or Reinstall, or Update), Remove and one button that starts or opens the installed program. It is a plain Windows window like the VM's, so it works before the panel's runtimes are installed.</li>
+      <li><b>No administrator approval:</b> the host program installs for your account only, as it does now. That is why its buttons have no shield.</li>
+      <li><b>The host stays a folder:</b> the program file and its <code>panel</code> folder are kept together. Install copies both; a program file without its panel folder still installs, and the icon then opens the menu instead of the panel.</li>
+      <li><b>Start menu:</b> Install adds “Camera Tunnel”. Starting it runs the program if it is not running, and opens the panel either way.</li>
+      <li><b>At sign-in</b> it starts quietly, as now: the icon appears, no window opens.</li>
+      <li><b>Installed apps:</b> Install adds an entry there, so Camera Tunnel can be removed from Windows Settings as well as from the setup window.</li>
+      <li><b>Remove</b> stops the program and removes its files, its Start menu entry, its sign-in entry and its saved settings. The log folder stays.</li>
+      <li><b>The command-line switches stay</b> (<code>--install</code>, <code>--uninstall</code>, <code>--stop</code>): they do the same work without a window.</li>
+    </ul>
+  </section>
+
+  <section class="side wide">
     <h2>Signed off on 2026-12-16</h2>
     <p>This page is now the specification for layout, wording, states and icons. What was decided:</p>
     <ul class="plain">
       <li><b>Icon:</b> the camera design, with a camera for the host and a screen for the VM.</li>
-      <li><b>Colours:</b> no dot = ready, green = live, amber with a slash = paused, red = needs attention.</li>
+      <li><b>Colours:</b> no dot = ready, green = live, amber with a slash = paused, red = needs attention. (Changed on 2026-12-17: ready has a blue dot; see above.)</li>
       <li><b>Labels:</b> “Start when I sign in” and “Show the tray icon when I sign in” stay as written.</li>
       <li><b>Host panel:</b> Pause and Open log only. Quit is in the right-click menu, not in the panel.</li>
       <li><b>Notifications:</b> three kinds: the VM started using the camera, the VM asked while paused, and the camera cannot be opened. One switch in the panel turns all of them off.</li>
@@ -363,15 +455,17 @@
   "use strict";
 
   var CAMERAS = ["Camera (NVIDIA Broadcast)", "HIK 2K Camera", "OBS Virtual Camera"];
-  var view = { s: "live", t: "light", camera: 0, autostart: true, notify: true, vmTray: true, comboOpen: false };
+  var view = { s: "live", t: "light", camera: 0, autostart: true, notify: true, vmTray: true, comboOpen: false,
+               h: "notinstalled",    // h: what the host setup window finds on this PC
+               r: "ok" };            // r: the panel's two Microsoft runtimes, ok or missing
 
   // One entry per situation. Text here is the proposed wording for the real programs.
   var SITUATIONS = {
     idle: {
       label: "Idle",
-      host: { tone: "grey", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
+      host: { tone: "blue", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
               line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
-      vm: { tone: "grey", tip: "Camera Tunnel (VM): ready", menu: "Ready",
+      vm: { tone: "blue", tip: "Camera Tunnel (VM): ready", menu: "Ready",
             rows: [["green", "Camera in this VM", "Installed (version 1.1.0)"],
                    ["green", "Host program", "Running"],
                    ["grey", "Camera stream", "Idle"]],
@@ -421,7 +515,7 @@
     },
     notinstalled: {
       label: "Not installed in VM",
-      host: { tone: "grey", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
+      host: { tone: "blue", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
               line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
       vm: { tone: null, tip: null, menu: null,
             rows: [["red", "Camera in this VM", "Not installed"],
@@ -437,12 +531,13 @@
     });
   }
 
-  var DOT = { green: "var(--dot-green)", amber: "var(--dot-amber)", red: "var(--dot-red)", grey: "var(--dot-grey)" };
+  var DOT = { blue: "var(--dot-blue)", green: "var(--dot-green)", amber: "var(--dot-amber)", red: "var(--dot-red)", grey: "var(--dot-grey)" };
 
   // The tray icon (design A, chosen by the user on 2026-12-16): a plain outline that follows the
   // taskbar colour, with the state as a coloured dot. The two ends have different shapes so they
   // can be told apart when both taskbars are on screen: the host is a camera (where the picture
-  // comes from), the VM is a screen (where it arrives). Ready has no dot; paused adds a slash.
+  // comes from), the VM is a screen (where it arrives). Paused adds a slash. Ready has a blue dot
+  // (signed off 2026-12-17; it had none before). "grey" draws the outline alone: the program's own icon.
   function icon(tone, size, side) {
     var svg = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" fill="none" aria-hidden="true">';
     if (side === "vm") {
@@ -527,7 +622,7 @@
     var html = '<div class="menu"><div class="menu-item status tone-' + tone + '"><span class="dot"></span>' + esc(status) + '</div><div class="menu-sep"></div>';
     items.forEach(function (item) {
       if (item === "-") html += '<div class="menu-sep"></div>';
-      else html += '<div class="menu-item' + (item.charAt(0) === "*" ? " default" : "") + '">' + esc(item.replace(/^\*/, "")) + "</div>";
+      else html += '<div class="menu-item' + (item.charAt(0) === "*" ? " default" : item.charAt(0) === "~" ? " off" : "") + '">' + esc(item.replace(/^[*~]/, "")) + "</div>";
     });
     return html + "</div>";
   }
@@ -577,9 +672,126 @@
       "</span>Show the tray icon when I sign in</div></div></div>";
   }
 
+  // The host's setup window (signed off 2026-12-17). Same layout as the VM's window; no shields,
+  // because the host program installs for one account and needs no administrator approval.
+  var HOST_SETUP = {
+    notinstalled: { label: "Not installed" },
+    installing: { label: "Being installed" },
+    justinstalled: { label: "Just installed" },
+    installed: { label: "Installed" },
+    older: { label: "Older version installed" }
+  };
+
+  function hostSetupWindow(host) {
+    var installing = view.h === "installing";
+    var installed = view.h !== "notinstalled" && !installing;
+    var running = installed && !!host;
+    var first = view.h === "installed" || view.h === "justinstalled" ? ["green", "Installation", "Installed (version 1.1.0)"]
+              : view.h === "older" ? ["amber", "Installation", "Installed (an older version)"]
+              : installing ? ["grey", "Installation", "Installing…"]
+              : ["red", "Installation", "Not installed"];
+    var second = !installed ? ["grey", "Host program", "Not running"]
+               : !running ? ["red", "Host program", "Not running"]
+               : view.s === "paused" ? ["amber", "Host program", "Paused"]
+               : view.s === "problem" ? ["red", "Host program", "Cannot open its camera"]
+               : ["green", "Host program", "Running"];
+    var third = !running ? ["grey", "Camera stream", installed ? "Not available until started" : "Not available until installed"]
+              : view.s === "live" ? ["green", "Camera stream", "Live, 1280x720 at 29 fps"]
+              : view.s === "paused" ? ["amber", "Camera stream", "Paused"]
+              : view.s === "problem" ? ["grey", "Camera stream", "Waiting for the camera"]
+              : ["grey", "Camera stream", "Idle"];
+    var fourth = view.r === "missing" ? ["amber", "Panel", "Needs two Microsoft runtimes"]
+               : view.r === "net" ? ["amber", "Panel", "Needs the .NET 11 runtime"]
+               : view.r === "war" ? ["amber", "Panel", "Needs the Windows App Runtime 2.7"]
+               : ["green", "Panel", "Ready"];
+    var lacking = view.r !== "ok";
+    var needs = view.r === "net" ? "the .NET 11 runtime" : view.r === "war" ? "the Windows App Runtime 2.7"
+              : "the .NET 11 runtime and the Windows App Runtime 2.7";
+    var rows = [first, second, third, fourth].map(function (row) {
+      return '<div class="status-row tone-' + row[0] + '"><span class="dot"></span><span class="k">' + esc(row[1]) +
+        '</span><span class="v">' + esc(row[2]) + "</span></div>";
+    }).join("");
+    var hint = installing
+      ? ["grey", "Installing Camera Tunnel. This takes a few seconds."]
+      : view.h === "justinstalled" && running
+      ? ["green", "Installed. Camera Tunnel is running: its icon is next to the clock (it may be behind the ^ arrow there). This file is no longer needed."]
+      : !installed
+      ? ["grey", "Press Install to put Camera Tunnel on this PC. It then starts by itself when you sign in and shows an icon next to the clock. You only need to do this once."]
+      : view.h === "older"
+        ? ["amber", "This file is newer than the installed version. Press Update."]
+        : !running
+          ? ["red", "Camera Tunnel is installed but not running. Press Start Camera Tunnel."]
+          : ["grey", "Camera Tunnel runs from its installed copy. Open it from the Start menu or from its icon next to the clock; this file is no longer needed."];
+    var main = installing ? '<button class="nbtn" disabled>Installing…</button>'
+             : !installed ? '<button class="nbtn primary" data-set="h" data-value="installing">Install</button>'
+             : view.h === "older" ? '<button class="nbtn primary">Update</button>'
+             : '<button class="nbtn">Reinstall</button>';
+    var remove = '<button class="nbtn"' + (installed ? "" : " disabled") + ">Remove</button>";
+    var open = !installed ? '<button class="nbtn" style="margin-left:auto" disabled>Open Camera Tunnel</button>'
+             : running ? '<button class="nbtn" style="margin-left:auto"' + (view.r !== "ok" ? " disabled" : "") + ">Open Camera Tunnel</button>"
+             : '<button class="nbtn" style="margin-left:auto">Start Camera Tunnel</button>';
+    var tone = !installed || !running ? "grey" : (host ? host.tone : "grey");
+    return '<div class="window"><div class="titlebar">' + icon(tone, 16, "host") + "<span>Camera Tunnel</span>" +
+      '<span class="close">' + GLYPH.close + "</span></div>" +
+      '<div class="win-body"><p class="win-heading">Camera Tunnel host program</p>' + rows +
+      '<p class="hint tone-' + hint[0] + '">' + esc(hint[1]) + "</p>" +
+      (lacking
+        ? '<p class="hint tone-amber">The panel needs ' + needs + " from Microsoft. " +
+          "Everything else works without: the icon, its menu, pause and the camera in the VM. " +
+          (installed ? "Press Get the runtimes; the panel works as soon as they are installed, with no reinstall.</p>"
+                     : "You can install Camera Tunnel first and get them afterwards.</p>")
+        : "") +
+      '<div class="nbtns">' + main + remove + open + "</div>" +
+      (lacking ? '<div class="nbtns"><button class="nbtn">Get the runtimes…</button></div>' : "") +
+      '<div class="check" data-toggle="autostart" role="checkbox" tabindex="0" aria-checked="' + view.autostart + '">' +
+      '<span class="box' + (view.autostart ? " on" : "") + '">' + (view.autostart ? GLYPH.check : "") +
+      "</span>Start when I sign in</div></div></div>";
+  }
+
+  // The dialog behind "Get the runtimes…" (signed off 2026-12-17). It only explains and opens
+  // Microsoft's pages; it downloads nothing.
+  function runtimesDialog() {
+    function row(missing, name, how) {
+      return '<div class="rt-row tone-' + (missing ? "amber" : "green") + '"><span class="dot"></span>' +
+        '<span><span class="name">' + esc(name) + '</span> &nbsp;<span class="state">' + (missing ? "Missing" : "Installed") + "</span></span>" +
+        (missing ? '<button class="nbtn">Open Microsoft’s page</button>' : "<span></span>") +
+        (missing ? '<span class="how">' + esc(how) + "</span>" : "") + "</div>";
+    }
+    var net = view.r === "missing" || view.r === "net";
+    var war = view.r === "missing" || view.r === "war";
+    var done = !net && !war;
+    return '<div class="window"><div class="titlebar">' + icon("grey", 16, "host") + "<span>Camera Tunnel</span>" +
+      '<span class="close">' + GLYPH.close + "</span></div>" +
+      '<div class="win-body"><p class="win-heading">Runtimes for the panel</p>' +
+      '<p class="win-text">The panel is the small window that opens from the Camera Tunnel icon. It needs two free runtimes from Microsoft. ' +
+      "Camera Tunnel downloads nothing itself: the buttons open Microsoft’s pages in your browser.</p>" +
+      row(net, ".NET 11 Runtime", "On that page, under “.NET Runtime”, choose the x64 installer for Windows. Not the SDK, the Desktop Runtime or the ASP.NET Core Runtime.") +
+      row(war, "Windows App Runtime 2.7", "On that page, choose the x64 installer of version 2.7.") +
+      (done
+        ? '<p class="hint tone-green">Both are installed. The panel is ready: left-click the Camera Tunnel icon next to the clock.</p>'
+        : '<p class="win-text dim">Microsoft’s installers ask for administrator approval. This window notices by itself when a runtime has been installed; nothing has to be reinstalled.</p>') +
+      '<div class="nbtns"><button class="nbtn" style="margin-left:auto">Close</button></div></div></div>';
+  }
+
+  function hostStartMenu() {
+    if (view.h === "notinstalled" || view.h === "installing") return '<div class="note">Nothing yet: the entry appears once Camera Tunnel is installed.</div>';
+    return '<div class="applist"><div class="applist-head">Best match</div>' +
+      '<div class="app-row">' + icon("grey", 24, "host") +
+      '<div><div class="name">Camera Tunnel</div><div class="sub">App</div></div></div></div>';
+  }
+
+  function hostInstalledApps() {
+    if (view.h === "notinstalled" || view.h === "installing") return '<div class="note">Nothing yet: the entry appears once Camera Tunnel is installed.</div>';
+    var version = view.h === "older" ? "1.0.0" : "1.1.0";
+    return '<div class="applist"><div class="app-row">' + icon("grey", 24, "host") +
+      '<div><div class="name">Camera Tunnel</div><div class="sub">' + version + "  |  Camera Tunnel  |  12/17/2026</div></div>" +
+      '<div class="end">37 MB &nbsp; ⋯</div></div>' +
+      '<div class="menu" style="margin:0 0 4px auto;width:150px;box-shadow:none"><div class="menu-item">Uninstall</div></div></div>';
+  }
+
   function iconSheet() {
-    var names = { grey: "Ready (idle)", green: "Live", amber: "Paused", red: "Needs attention" };
-    return ["grey", "green", "amber", "red"].map(function (tone) {
+    var names = { blue: "Ready (idle)", green: "Live", amber: "Paused", red: "Needs attention" };
+    return ["blue", "green", "amber", "red"].map(function (tone) {
       function sizes(side) {
         return [16, 20, 24, 32].map(function (px) { return icon(tone, px, side); }).join("");
       }
@@ -618,9 +830,11 @@
     document.getElementById("host-panel-what").textContent = host
       ? "Left-click the tray icon. Opens above it; closes on Esc or when you click elsewhere."
       : "What the panel shows if it is opened (from the Start menu) while the program is not running.";
-    document.getElementById("host-panel").innerHTML = hostPanel(host);
+    document.getElementById("host-panel").innerHTML = host && view.r !== "ok"
+      ? '<div class="note">No panel: its runtimes are missing (see “Panel runtimes” further down), so a left click opens the right-click menu instead.</div>'
+      : hostPanel(host);
     document.getElementById("host-menu").innerHTML = host
-      ? menu(host.tone, host.menu, ["*Open Camera Tunnel", view.s === "paused" ? "Resume camera" : "Pause camera", "Open log", "-", "Quit"])
+      ? menu(host.tone, host.menu, [view.r !== "ok" ? "~Open Camera Tunnel" : "*Open Camera Tunnel", view.s === "paused" ? "Resume camera" : "Pause camera", "Open log", "-", "Quit"])
       : '<div class="note">No menu: there is no icon to click.</div>';
     var hasToast = TOASTS.some(function (toast) { return toast.s === view.s; });
     document.getElementById("host-toast-what").textContent = !view.notify
@@ -629,6 +843,23 @@
         ? "Three kinds. The one for this situation is highlighted. Each is shown once when it starts, not again on every retry. The Notifications switch in the panel turns all of them off."
         : "Three kinds. None appears in this situation (all greyed here).";
     document.getElementById("host-toast").innerHTML = toasts();
+
+    segment("seg-hostsetup", "h", Object.keys(HOST_SETUP).map(function (key) { return [key, HOST_SETUP[key].label]; }));
+    segment("seg-runtimes", "r", [["ok", "Installed"], ["missing", "Both missing"], ["net", ".NET missing"], ["war", "Windows App Runtime missing"]]);
+    document.getElementById("host-rt-what").textContent = view.r === "ok"
+      ? "Opened by the Get the runtimes button, which is only there while something is missing. Shown here as it looks at the end, when both are installed; use the Panel runtimes switch above for the other cases."
+      : "Opened by the Get the runtimes button in the setup window. It stays open while you install; each line turns green by itself.";
+    document.getElementById("host-rt").innerHTML = runtimesDialog();
+    document.getElementById("host-setup").innerHTML = hostSetupWindow(host);
+    var hostAbsent = view.h === "notinstalled" || view.h === "installing";
+    document.getElementById("host-start-what").textContent = hostAbsent
+      ? "Install adds Camera Tunnel to the Start menu."
+      : "Starting it from here runs the program if it is not running yet, and opens the panel either way. At sign-in it starts quietly: only the icon appears.";
+    document.getElementById("host-start").innerHTML = hostStartMenu();
+    document.getElementById("host-apps-what").textContent = hostAbsent
+      ? "Install adds Camera Tunnel to the list of installed apps."
+      : "Uninstall here does the same as Remove in the setup window: it stops the program and removes its files, its Start menu entry, its sign-in entry and its saved settings.";
+    document.getElementById("host-apps").innerHTML = hostInstalledApps();
 
     document.getElementById("vm-tray").innerHTML = vm.tone
       ? taskbar("vm", vm.tone, vm.tip)
@@ -652,6 +883,10 @@
     if (!target) { if (hadCombo) render(); return; }
     if (target.dataset.set) {
       view[target.dataset.set] = target.dataset.value;
+      // Pressing Install in the host's setup window: a moment of "Installing…", then the result.
+      if (target.dataset.set === "h" && view.h === "installing" && target.classList.contains("nbtn")) {
+        setTimeout(function () { if (view.h === "installing") { view.h = "justinstalled"; render(); } }, 1500);
+      }
       if (target.dataset.set === "s" && view.s !== "paused") lastActive = view.s;
     } else if (target.dataset.go) {
       if (target.dataset.go === "resume") view.s = lastActive === "hostoff" ? "idle" : lastActive;
