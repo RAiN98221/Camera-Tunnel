@@ -272,9 +272,10 @@ HRESULT AddCamera() {
     });
 }
 
-// True if the camera is not in Windows' list afterwards (or, when the list
-// cannot be read, if Windows reported the removal as done). wasThere: whether
-// it was in the list before.
+// True if Windows reported the removal as done, or if it reported a failure
+// and the camera is not in its list afterwards (what it answers when there
+// was no camera is not documented). wasThere: whether it was in the list
+// before.
 bool RemoveCamera(bool* wasThere = nullptr) {
     bool removed = false;
     const HRESULT hr = WithMediaFoundation([&removed, wasThere] {
@@ -299,7 +300,12 @@ bool RemoveCamera(bool* wasThere = nullptr) {
             if (!known || !listed) break;
             Sleep(200);
         }
-        removed = known ? !listed : SUCCEEDED(result);
+        // When Windows says done, that decides: a list that follows late, or
+        // another camera that carries the name, must not stop a removal.
+        removed = SUCCEEDED(result) || (known && !listed);
+        if (SUCCEEDED(result) && known && listed) {
+            Log("Windows reported the camera removed, but its list still has a camera of this name");
+        }
         return result;
     });
     if (!removed) Log("the camera is still there (0x%08lX)", static_cast<unsigned long>(hr));

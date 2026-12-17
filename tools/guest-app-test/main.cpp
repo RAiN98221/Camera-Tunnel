@@ -25,7 +25,9 @@
 #include "guest/app/text.h"
 
 #include <mfapi.h>
+#include <mfidl.h>
 #include <objbase.h>
+#include <wrl/client.h>
 
 #include <cstdio>
 #include <cstring>
@@ -75,6 +77,21 @@ GuestSnapshot Snapshot(CameraState camera, StatusAnswer answer, HostState state 
 
 // The wording in docs/mockups/ui.html, state by state.
 int TestText() {
+    Expect("camera name: as given, and as Windows lists it",
+           IsCameraName(L"NVIDIA Broadcast (Host)") &&
+               IsCameraName(L"NVIDIA Broadcast (Host) (Windows Virtual Camera)"));
+    Expect("camera name: no other camera's",
+           !IsCameraName(nullptr) && !IsCameraName(L"") && !IsCameraName(L"NVIDIA Broadcast") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host)2") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) 2") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) ") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) (") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) (other) camera") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) () anything (y)") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) (a)(b)") &&
+               !IsCameraName(L"NVIDIA Broadcast (Host) ((a))") &&
+               !IsCameraName(L"Camera (NVIDIA Broadcast)") &&
+               !IsCameraName(L"My NVIDIA Broadcast (Host)") && !IsCameraName(L"HIK 2K Camera"));
     {
         const GuestSnapshot s = Snapshot(CameraState::Installed, StatusAnswer::Ok);
         const WindowText w = DescribeForWindow(s, kOwn);
@@ -437,6 +454,60 @@ int TestEmbedded(const std::wstring& exe, const std::wstring& dll) {
     return g_failed == 0 ? 0 : 1;
 }
 
+// What the VM app compares, written out: for the case where it says "Not
+// complete" and the camera works.
+void ShowStateDetails() {
+    printf("  the DLL is expected at: %s\n", Utf8(InstalledDllPath()).c_str());
+    wchar_t registered[MAX_PATH * 2] = {};
+    DWORD size = sizeof registered;
+    DWORD type = 0;
+    const std::wstring key = CameraClassKey() + L"\\InprocServer32";
+    const LSTATUS status = RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), nullptr,
+                                        RRF_RT_ANY | RRF_NOEXPAND | RRF_SUBKEY_WOW6464KEY, &type,
+                                        registered, &size);
+    if (status == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ)) {
+        registered[ARRAYSIZE(registered) - 1] = L'\0';
+        printf("  the class is registered to: %s (registry type %lu)\n", Utf8(registered).c_str(), type);
+    } else {
+        printf("  the class's registration could not be read (error %ld, registry type %lu)\n", status, type);
+    }
+}
+
+// Every camera Windows lists, by the name apps see.
+void ShowCameraNames() {
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IMFAttributes> attributes;
+    IMFActivate** devices = nullptr;
+    UINT32 count = 0;
+    if (FAILED(MFCreateAttributes(&attributes, 1)) ||
+        FAILED(attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+                                   MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID)) ||
+        FAILED(MFEnumDeviceSources(attributes.Get(), &devices, &count))) {
+        return;
+    }
+    printf("  cameras in the list: %u\n", count);
+    for (UINT32 i = 0; i < count; ++i) {
+        wchar_t* name = nullptr;
+        UINT32 length = 0;
+        wchar_t* link = nullptr;
+        // The device's own address, which Windows does not translate: printed
+        // to see whether it could identify the camera better than the name.
+        if (SUCCEEDED(devices[i]->GetAllocatedString(
+                MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK, &link, &length)) && link) {
+            printf("    at %s\n", Utf8(link).c_str());
+        }
+        CoTaskMemFree(link);
+        if (SUCCEEDED(devices[i]->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &name, &length)) && name) {
+            printf("    \"%s\"%s\n", Utf8(name).c_str(), IsCameraName(name) ? "  <- ours" : "");
+        } else {
+            printf("    (a camera with no name)\n");
+        }
+        CoTaskMemFree(name);
+        devices[i]->Release();
+    }
+    CoTaskMemFree(devices);
+}
+
 // strict: with COM's strong unmarshalling policy on, as in a copy of the VM
 // app that has administrator rights (PrepareDesktopStarts in launch.h), to
 // see that reading the camera list still works under it.
@@ -452,16 +523,19 @@ int ShowState(bool strict) {
     printf("class registered to the installed DLL: %s\n", parts.registered ? "yes" : "no");
     printf("DLL in the install folder: %s (version %s)\n", parts.dllPresent ? "yes" : "no",
            Utf8(VersionText(parts.version)).c_str());
+    ShowStateDetails();
     bool listed = false;
     bool known = false;
     if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
         if (SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE))) {
             known = CameraListed(listed);
+            printf("Windows' camera list: %s\n", !known ? "could not be read" : listed ? "has the camera" : "read; the camera is not in it");
+            ShowCameraNames();
             MFShutdown();
         }
         CoUninitialize();
     }
-    printf("Windows' camera list: %s\n", !known ? "could not be read" : listed ? "has the camera" : "read; the camera is not in it");
+    if (!known) printf("Windows' camera list: could not be read\n");
     const SignInSwitch signIn = TrayAtSignIn();
     printf("tray icon at sign-in: %s\n", signIn == SignInSwitch::On ? "on" : signIn == SignInSwitch::Off ? "off" : "off in Windows");
     printf("a tray icon is running in this session: %s\n", TrayIsRunning() ? "yes" : "no");

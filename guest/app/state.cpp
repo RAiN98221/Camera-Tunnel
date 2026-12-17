@@ -59,6 +59,17 @@ InstalledParts ReadInstalledParts() {
     return parts;
 }
 
+bool IsCameraName(const wchar_t* name) {
+    if (!name) return false;
+    const size_t own = wcslen(kCameraName);
+    if (wcsncmp(name, kCameraName, own) != 0) return false;
+    if (name[own] == L'\0') return true;
+    if (name[own] != L' ' || name[own + 1] != L'(') return false;
+    // One note in brackets, up to the end.
+    const wchar_t* close = wcspbrk(name + own + 2, L"()");
+    return close && *close == L')' && close[1] == L'\0';
+}
+
 bool CameraListed(bool& listed) {
     using Microsoft::WRL::ComPtr;
     ComPtr<IMFAttributes> attributes;
@@ -76,7 +87,7 @@ bool CameraListed(bool& listed) {
         UINT32 length = 0;
         if (SUCCEEDED(devices[i]->GetAllocatedString(MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &name,
                                                      &length)) &&
-            name && wcscmp(name, kCameraName) == 0) {
+            IsCameraName(name)) {
             found = true;
         }
         CoTaskMemFree(name);
