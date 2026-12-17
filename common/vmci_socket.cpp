@@ -1,5 +1,7 @@
 #include "common/vmci_socket.h"
 
+#include "common/log.h"
+
 #pragma warning(push, 3)
 #include <vmci_sockets.h>
 #pragma warning(pop)
@@ -64,12 +66,12 @@ void CloseKeepingError(SOCKET s) {
 
 }  // namespace
 
-SOCKET VmciListen(unsigned int port, uint64_t bufferBytes) {
+SOCKET VmciListen(unsigned int port, uint64_t bufferBytes, int backlog) {
     SOCKET s = OpenStream(bufferBytes);
     if (s == INVALID_SOCKET) return s;
     sockaddr_vm addr = Address(VMADDR_CID_ANY, port);
     if (bind(s, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 ||
-        listen(s, 4) != 0) {
+        listen(s, backlog) != 0) {
         CloseKeepingError(s);
         return INVALID_SOCKET;
     }
@@ -97,9 +99,10 @@ uint64_t VmciBufferBytes(SOCKET s) {
     return value;
 }
 
-bool SendAll(SOCKET s, const void* data, size_t size) {
+bool SendAll(SOCKET s, const void* data, size_t size, const std::atomic<bool>* cancel) {
     const char* p = static_cast<const char*>(data);
     while (size > 0) {
+        if (cancel && *cancel) return false;
         const int chunk = static_cast<int>(std::min<size_t>(size, 1u << 30));
         const int sent = send(s, p, chunk, 0);
         if (sent <= 0) return false;
@@ -109,9 +112,10 @@ bool SendAll(SOCKET s, const void* data, size_t size) {
     return true;
 }
 
-bool RecvAll(SOCKET s, void* data, size_t size) {
+bool RecvAll(SOCKET s, void* data, size_t size, const std::atomic<bool>* cancel) {
     char* p = static_cast<char*>(data);
     while (size > 0) {
+        if (cancel && *cancel) return false;
         const int chunk = static_cast<int>(std::min<size_t>(size, 1u << 30));
         const int got = recv(s, p, chunk, 0);
         if (got <= 0) return false;
@@ -119,6 +123,63 @@ bool RecvAll(SOCKET s, void* data, size_t size) {
         size -= static_cast<size_t>(got);
     }
     return true;
+}
+
+namespace {
+
+SocketWait WaitReadableUntil(SOCKET s, ULONGLONG deadline, const std::atomic<bool>* cancel) {
+    for (;;) {
+        if (cancel && *cancel) return SocketWait::Cancelled;
+        const ULONGLONG now = GetTickCount64();
+        if (now >= deadline) return SocketWait::TimedOut;
+        const long stepMs = static_cast<long>(std::min<ULONGLONG>(deadline - now, 100));
+        fd_set readable;
+        FD_ZERO(&readable);
+#pragma warning(suppress : 4127)  // constant condition inside the FD_SET macro
+        FD_SET(s, &readable);
+        timeval step{0, stepMs * 1000};
+        const int ready = select(0, &readable, nullptr, nullptr, &step);
+        if (ready > 0) return SocketWait::Readable;
+        if (ready < 0) {
+            static std::atomic<bool> logged{false};
+            if (!logged.exchange(true)) {
+                Log("select() failed on a socket (WSA error %d); waits with a time limit do "
+                    "not work",
+                    WSAGetLastError());
+            }
+            return SocketWait::Failed;
+        }
+    }
+}
+
+}  // namespace
+
+SocketWait WaitReadable(SOCKET s, DWORD timeoutMs, const std::atomic<bool>* cancel) {
+    return WaitReadableUntil(s, GetTickCount64() + timeoutMs, cancel);
+}
+
+bool RecvAllWithin(SOCKET s, void* data, size_t size, DWORD timeoutMs,
+                   const std::atomic<bool>* cancel) {
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    char* p = static_cast<char*>(data);
+    while (size > 0) {
+        if (WaitReadableUntil(s, deadline, cancel) != SocketWait::Readable) return false;
+        const int chunk = static_cast<int>(std::min<size_t>(size, 1u << 30));
+        const int got = recv(s, p, chunk, 0);
+        if (got <= 0) return false;
+        p += got;
+        size -= static_cast<size_t>(got);
+    }
+    return true;
+}
+
+bool WaitForPeerClose(SOCKET s, DWORD timeoutMs, const std::atomic<bool>* cancel) {
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    for (;;) {
+        if (WaitReadableUntil(s, deadline, cancel) != SocketWait::Readable) return false;
+        char dropped[64];
+        if (recv(s, dropped, sizeof dropped, 0) <= 0) return true;
+    }
 }
 
 }  // namespace cameratunnel
