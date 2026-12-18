@@ -11,12 +11,14 @@
 
 #include "common/log.h"
 #include "host/pipe_client.h"
+#include "host/runtime_setup.h"
 #include "host/runtimes.h"
 #include "host/settings.h"
 #include "host/setup_text.h"
 
 #include <cstdio>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace cameratunnel;
@@ -143,6 +145,7 @@ int Text() {
 
     const std::pair<const char*, R> results[] = {
         {"install failed", R::InstallFailed}, {"did not stop", R::DidNotStop},
+        {"another window busy", R::WindowBusy},
         {"panel was open", R::PanelOpen},     {"remove failed", R::RemoveFailed},
         {"removed", R::Removed},              {"start failed", R::StartFailed},
         {"save failed", R::SaveFailed}};
@@ -161,15 +164,94 @@ int Text() {
         const RuntimesText text = DescribeRuntimes(net, war);
         printf("\n  .NET %s, Windows App Runtime %s\n", net ? "missing" : "there", war ? "missing" : "there");
         printf("  %s\n", Utf8(text.intro).c_str());
-        for (const auto& row : text.rows) {
-            printf("    %s: %s\n", Utf8(row.name).c_str(), Utf8(row.state).c_str());
-            if (row.missing) printf("      %s\n", Utf8(row.how).c_str());
-        }
-        printf("  end (%s): %s\n", text.done ? "green" : "note", Utf8(text.end).c_str());
+        for (const auto& row : text.rows) printf("    %s: %s\n", Utf8(row.name).c_str(), Utf8(row.state).c_str());
+        printf("  end: %s\n", Utf8(text.end).c_str());
+        Check(text.installEnabled == (net || war), "Install is there while something is missing");
+        Check(!text.rows[0].page && !text.rows[1].page, "no page buttons before a failure");
         Check(text.done == (!net && !war), "done only when both are there");
         Check(text.rows[0].missing == net && text.rows[1].missing == war, "each row says its own state");
     }
+
+    using S = RuntimesProgress::Step;
+    using Q = RuntimesProgress::Result;
+    const auto show = [](const char* name, bool net, bool war, const RuntimesProgress& progress) {
+        const RuntimesText text = DescribeRuntimes(net, war, progress);
+        printf("\n  [%s]\n", name);
+        for (const auto& row : text.rows) {
+            printf("    %-5s %s: %s%s\n", ToneName(row.tone), Utf8(row.name).c_str(), Utf8(row.state).c_str(),
+                   row.page ? "  [Open Microsoft's page]" : "");
+        }
+        printf("    end (%s): %s\n    buttons: %s%s [%s]%s\n", text.box ? ToneName(text.endTone) : "line",
+               Utf8(text.end).c_str(), text.install ? Utf8(text.installButton).c_str() : "(no Install)",
+               text.install && !text.installEnabled ? " off" : "", Utf8(text.closeButton).c_str(),
+               text.closeEnabled ? "" : " off");
+        return text;
+    };
+    RuntimesProgress progress;
+    progress.step = S::Downloading;
+    RuntimesText text = show("starting", true, true, progress);
+    Check(text.rows[0].bar == 0 && text.rows[0].state == L"Downloading, 0 of 32 MB", "a size not known yet does no harm");
+    progress.size[0] = progress.got[0] = 33'000'000;
+    progress.size[1] = 125'500'000;
+    progress.got[1] = 57'000'000;
+    text = show("downloading", true, true, progress);
+    Check(text.rows[0].state == L"Downloaded" && text.rows[1].state == L"Downloading, 54 of 120 MB" &&
+              text.rows[1].bar == 454, "each row says how far it is");
+    Check(!text.install && text.closeEnabled && text.closeButton == L"Cancel", "a download can be cancelled");
+    progress.step = S::Approval;
+    text = show("prompt", true, true, progress);
+    Check(!text.installEnabled && !text.closeEnabled, "both buttons wait for the prompt");
+    progress.step = S::Installing;
+    text = show("installing", false, true, progress);
+    Check(text.rows[0].state == L"Installed" && text.rows[1].state == L"Installing…", "one done, one under way");
+    // Both were asked for, and both or only one is still missing.
+    for (const auto& [name, result] : {std::pair{"declined", Q::Declined}, {"offline", Q::DownloadFailed},
+             {"not saved", Q::NotSaved}, {"not Microsoft's", Q::NotMicrosoft},
+             {"installer failed", Q::InstallerFailed}, {"not listed", Q::Done}, {"cancelled", Q::None}}) {
+        for (int still = 1; still <= 3; ++still) {
+            const bool net = (still & 1) != 0, war = (still & 2) != 0;
+            progress = {};
+            progress.result[0] = progress.result[1] = result;
+            progress.code[0] = 1603;
+            progress.code[1] = 0x80073D02;
+            text = show(name, net, war, progress);
+            Check(text.installEnabled && text.closeEnabled, "it can be tried again");
+            const bool page = result != Q::Declined && result != Q::None;
+            Check(text.rows[0].page == (page && net) && text.rows[1].page == (page && war),
+                  "page buttons only after a failure, and only for what is missing");
+            Check(text.box == (result != Q::None), "the result is said");
+            if (result == Q::Declined || result == Q::InstallerFailed || result == Q::Done) {
+                Check((text.end.find(L".NET runtime") != std::wstring::npos) == net &&
+                          (text.end.find(L"Windows App Runtime") != std::wstring::npos) == war,
+                      "what is still missing is named, and nothing else");
+            }
+        }
+        Check(DescribeRuntimes(false, false, progress).end == DescribeRuntimes(false, false).end,
+              "nothing missing: the result is forgotten");
+    }
+    progress = {};
+    progress.result[0] = Q::Declined;
+    progress.result[1] = Q::InstallerFailed;
+    progress.code[1] = 0x80073D02;
+    text = show("declined, and the other one failed", true, true, progress);
+    Check(text.end.find(L"not approved") != std::wstring::npos && text.end.find(L"0x80073D02") != std::wstring::npos,
+          "both failures are said");
+    Check(text.rows[0].state == L"Missing" && text.rows[1].state == L"Failed" && text.endTone == Tone::Red &&
+              !text.rows[0].page && text.rows[1].page, "each row says its own");
+    progress.result[0] = Q::InstallerFailed;
+    progress.code[0] = 1603;
+    Check(DescribeRuntimes(true, false, progress).end.find(L"(code 1603)") != std::wstring::npos, "a small code in decimal");
     return failures == 0 ? 0 : 1;
+}
+
+// Whether a file would be accepted as Microsoft's (host/runtime_setup.h). Starts nothing.
+int Signed(const std::wstring& path) {
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    std::string why = "cannot be opened";
+    const bool good = file != INVALID_HANDLE_VALUE && IsSignedByMicrosoft(file, path, &why);
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    printf("%s\n", good ? "signed by Microsoft" : ("refused: " + why).c_str());
+    return good ? 0 : 1;
 }
 
 int Runtimes() {
@@ -253,6 +335,7 @@ int wmain(int argc, wchar_t** argv) {
     if (what == L"text") return Text();
     if (what == L"runtimes") return Runtimes();
     if (what == L"pipe") return Pipe();
-    printf("host-test text | runtimes | pipe\n");
+    if (what == L"signed" && argc > 2) return Signed(argv[2]);
+    printf("host-test text | runtimes | pipe | signed <file>\n");
     return 2;
 }

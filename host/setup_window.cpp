@@ -8,6 +8,7 @@
 #include "host/install.h"
 #include "host/pipe_client.h"
 #include "host/resource.h"
+#include "host/runtime_setup.h"
 #include "host/runtimes.h"
 #include "host/settings.h"
 #include "host/setup_text.h"
@@ -44,6 +45,8 @@ constexpr UINT kLookedMessage = WM_APP + 2;  // the looker has looked again
 constexpr UINT kDoneMessage = WM_APP + 3;    // wParam: Job, lParam: its result
 constexpr UINT_PTR kNoticeTimer = 1;
 constexpr UINT_PTR kLookTimer = 2;
+constexpr UINT_PTR kProgressTimer = 3;
+constexpr DWORD kProgressMs = 200;
 constexpr DWORD kNoticeMs = 12'000;
 constexpr DWORD kLookMs = 2'000;
 
@@ -486,7 +489,7 @@ private:
     // own (the installed copy shows the window); other (the program that
     // runs is not the installed one); off, idle, live, paused or
     // problem for the program; ready, nopanel, missing, net or war for the
-    // panel; fileonly (a panel is installed, this file has none); and a result: installfail, nostop, panelopen, removefail,
+    // panel; fileonly (a panel is installed, this file has none); and a result: installfail, nostop, busy, panelopen, removefail,
     // removedmsg, startfail, savefail.
     void Demo() {
         demoFacts_.installation = SetupFacts::Installation::NotInstalled;
@@ -521,6 +524,7 @@ private:
             else if (word == L"fileonly") demoFacts_.fileWithoutPanel = true;
             else if (word == L"installfail") demoFacts_.result = R::InstallFailed;
             else if (word == L"nostop") demoFacts_.result = R::DidNotStop;
+            else if (word == L"busy") demoFacts_.result = R::WindowBusy;
             else if (word == L"panelopen") demoFacts_.result = R::PanelOpen;
             else if (word == L"removefail") demoFacts_.result = R::RemoveFailed;
             else if (word == L"removedmsg") demoFacts_.result = R::Removed;
@@ -724,6 +728,7 @@ private:
                 case InstallResult::Done: justInstalled_ = true; break;
                 case InstallResult::PanelNotReplaced: justInstalled_ = true; Notice(R::PanelOpen); break;
                 case InstallResult::DidNotStop: Notice(R::DidNotStop); break;
+                case InstallResult::WindowBusy: Notice(R::WindowBusy); break;
                 case InstallResult::NotStarted: justInstalled_ = true; Notice(R::StartFailed); break;
                 case InstallResult::Failed: Notice(R::InstallFailed); break;
             }
@@ -735,6 +740,7 @@ private:
                     else Notice(R::Removed);
                     break;
                 case RemoveResult::DidNotStop: Notice(R::DidNotStop); break;
+                case RemoveResult::WindowBusy: Notice(R::WindowBusy); break;
                 case RemoveResult::Incomplete: Notice(R::RemoveFailed); break;
             }
         } else if (result == 0) {
@@ -844,7 +850,43 @@ private:
 
 // ---- the runtimes dialog -----------------------------------------------------------------
 
-enum RuntimesId { kIdPageDotNet = 200, kIdPageAppRuntime, kIdClose };
+enum RuntimesId { kIdPageDotNet = 200, kIdPageAppRuntime, kIdClose, kIdInstall };
+
+// The dialog's made-up states: what is missing, and optionally, after a comma,
+// a step or a result of Install. False for words that are not one.
+bool RuntimesDemo(const std::wstring& demo, bool (&missing)[2], RuntimesProgress* progress) {
+    const std::vector<std::wstring> words = Words(demo);
+    if (words.empty() || words.size() > 2) return false;
+    if (words[0] != L"ok" && words[0] != L"missing" && words[0] != L"net" && words[0] != L"war") return false;
+    missing[0] = words[0] == L"missing" || words[0] == L"net";
+    missing[1] = words[0] == L"missing" || words[0] == L"war";
+    if (words.size() == 1) return true;
+    using S = RuntimesProgress::Step;
+    using R = RuntimesProgress::Result;
+    const std::wstring& word = words[1];
+    const auto both = [&](R result) {
+        for (int i = 0; i < 2; ++i) progress->result[i] = missing[i] ? result : R::Done;
+    };
+    progress->code[0] = 1603;
+    progress->code[1] = 0x80073D02;
+    if (word == L"download") {
+        progress->step = S::Downloading;
+        progress->size[0] = progress->got[0] = 33'000'000;
+        progress->size[1] = 125'500'000;
+        progress->got[1] = 57'000'000;
+    } else if (word == L"prompt") progress->step = S::Approval;
+    else if (word == L"installing") progress->step = S::Installing;
+    else if (word == L"declined") {
+        progress->result[0] = R::Declined;  // the other one goes through, or fails
+        progress->result[1] = R::InstallerFailed;
+    } else if (word == L"offline") both(R::DownloadFailed);
+    else if (word == L"notsaved") both(R::NotSaved);
+    else if (word == L"badfile") both(R::NotMicrosoft);
+    else if (word == L"failed") both(R::InstallerFailed);
+    else if (word == L"notlisted") both(R::Done);
+    else return false;
+    return true;
+}
 
 class RuntimesWindow : public KitWindow {
 public:
@@ -862,6 +904,7 @@ private:
             page_[i] = Button(kOpenPageButton, i == 0 ? kIdPageDotNet : kIdPageAppRuntime);
         }
         end_ = Text();
+        install_ = Button(L"Install", kIdInstall);
         close_ = Button(L"Close", kIdClose);
         Look();
     }
@@ -874,32 +917,50 @@ private:
             kit::UseFont(how_[i], fonts_.smallText);
             kit::UseFont(page_[i], fonts_.smallText);
         }
-        for (HWND control : {intro_, end_, close_}) kit::UseFont(control, fonts_.smallText);
+        for (HWND control : {intro_, end_, install_, close_}) kit::UseFont(control, fonts_.smallText);
     }
 
     void Started() override {
-        SetFocus(IsWindowEnabled(page_[0]) && IsWindowVisible(page_[0]) ? page_[0] : close_);
+        SetFocus(text_.installEnabled ? install_ : close_);
         SetTimer(window_, kLookTimer, kLookMs, nullptr);  // looking is quick: no thread
     }
 
-    // The dialog's state: from --demo, or from this PC.
+    // The dialog's state: from --demo, or from this PC and from Install.
     void Look() {
-        bool dotNetMissing = false;
-        bool appRuntimeMissing = false;
         if (demo_) {
-            dotNetMissing = options_.demo == L"missing" || options_.demo == L"net";
-            appRuntimeMissing = options_.demo == L"missing" || options_.demo == L"war";
+            RuntimesDemo(options_.demo, missing_, &progress_);
         } else {
             const PanelCheck check = CheckPanel(OwnExePath());
-            dotNetMissing = !check.dotNet;
-            appRuntimeMissing = !check.appRuntime;
+            missing_[0] = !check.dotNet;
+            missing_[1] = !check.appRuntime;
         }
-        const RuntimesText fresh = DescribeRuntimes(dotNetMissing, appRuntimeMissing);
-        const bool changed = !shown_ || fresh.rows[0].missing != text_.rows[0].missing ||
-                             fresh.rows[1].missing != text_.rows[1].missing;
+        Show();
+    }
+
+    void Show() {
+        const RuntimesText fresh = DescribeRuntimes(missing_[0], missing_[1], progress_);
+        bool same = shown_ && fresh.end == text_.end && fresh.box == text_.box &&
+                    fresh.installEnabled == text_.installEnabled && fresh.install == text_.install &&
+                    fresh.closeButton == text_.closeButton;
+        bool moved = false;  // only the download has moved on
+        for (int i = 0; i < 2; ++i) {
+            const RuntimesText::Row& a = fresh.rows[i];
+            const RuntimesText::Row& b = text_.rows[i];
+            same = same && a.missing == b.missing && a.tone == b.tone && a.page == b.page && (a.bar < 0) == (b.bar < 0);
+            moved = moved || a.state != b.state || a.bar != b.bar;
+        }
         text_ = fresh;
         shown_ = true;
-        if (changed && window_ && IsWindowVisible(window_)) Refresh();
+        if (!window_ || !IsWindowVisible(window_)) return;  // Create does the first one
+        if (!same) {
+            Refresh();
+        } else if (moved) {
+            for (int i = 0; i < 2; ++i) {
+                kit::SetText(state_[i], text_.rows[i].state);
+                InvalidateRect(window_, &barRect_[i], FALSE);
+            }
+            Layout();
+        }
     }
 
     void Refresh() override {
@@ -908,14 +969,20 @@ private:
             kit::SetText(name_[i], text_.rows[i].name);
             kit::SetText(state_[i], text_.rows[i].state);
             kit::SetText(how_[i], text_.rows[i].how);
-            ShowWindow(how_[i], text_.rows[i].missing ? SW_SHOWNA : SW_HIDE);
-            ShowWindow(page_[i], text_.rows[i].missing ? SW_SHOWNA : SW_HIDE);
-            EnableWindow(page_[i], text_.rows[i].missing);
+            ShowWindow(how_[i], text_.rows[i].page ? SW_SHOWNA : SW_HIDE);
+            ShowWindow(page_[i], text_.rows[i].page ? SW_SHOWNA : SW_HIDE);
+            EnableWindow(page_[i], text_.rows[i].page);
         }
         kit::SetText(end_, text_.end);
+        kit::SetText(install_, text_.installButton);
+        ShowWindow(install_, text_.install ? SW_SHOWNA : SW_HIDE);
+        EnableWindow(install_, text_.installEnabled);
+        kit::SetText(close_, text_.closeButton);
+        EnableWindow(close_, text_.closeEnabled);
         MoveFocusOffDisabled();
-        if (GetFocus() == nullptr || !IsWindowVisible(GetFocus())) {
-            if (GetForegroundWindow() == window_) SetFocus(close_);
+        if (GetForegroundWindow() == window_ &&
+            (GetFocus() == nullptr || GetFocus() == window_ || !IsWindowVisible(GetFocus()))) {
+            SetFocus(text_.installEnabled ? install_ : text_.closeEnabled ? close_ : window_);
         }
         SetTitleIcon(Tone::Grey);
         Layout();
@@ -953,7 +1020,7 @@ private:
             const int stateWidth = kit::TextWidth(window_, fonts_.bold, text_.rows[i].state);
             const int pageWidth = kit::ButtonWidth(window_, page_[i], fonts_.smallText, dpi_, false);
             MoveWindow(page_[i], right - pageWidth, y, pageWidth, rowHeight, TRUE);
-            const int roomRight = text_.rows[i].missing ? right - pageWidth - S(8) : right;
+            const int roomRight = text_.rows[i].page ? right - pageWidth - S(8) : right;
             Place(name_[i], RECT{textLeft, y, std::min(textLeft + nameWidth, roomRight), y + rowHeight});
             const int stateLeft = textLeft + nameWidth + S(8);
             if (stateLeft + stateWidth <= roomRight) {
@@ -966,7 +1033,12 @@ private:
                 Place(state_[i], RECT{textLeft, y, textLeft + stateWidth, y + lineHeight});
                 y += lineHeight;
             }
-            if (text_.rows[i].missing) {
+            barRect_[i] = {};
+            if (text_.rows[i].bar >= 0) {
+                barRect_[i] = {textLeft, y, right, y + S(4)};
+                y += S(4);
+            }
+            if (text_.rows[i].page) {
                 y += S(6);
                 const int howHeight = Wrapped(dc, fonts_.smallText, text_.rows[i].how, right - textLeft);
                 Place(how_[i], RECT{textLeft, y, right, y + howHeight});
@@ -975,7 +1047,7 @@ private:
         }
 
         y += S(12);
-        if (text_.done) {
+        if (text_.box) {
             endRect_ = {left, y, right, y + kit::HintBoxHeight(dc, fonts_.smallText, text_.end, right - left, dpi_)};
             Place(end_, kit::HintTextRect(endRect_, dpi_));
         } else {
@@ -986,6 +1058,8 @@ private:
         ReleaseDC(window_, dc);
 
         y += S(14);
+        MoveWindow(install_, left, y, kit::ButtonWidth(window_, install_, fonts_.smallText, dpi_, false),
+                   S(kButtonHeight), TRUE);
         const int closeWidth = kit::ButtonWidth(window_, close_, fonts_.smallText, dpi_, false);
         MoveWindow(close_, right - closeWidth, y, closeWidth, S(kButtonHeight), TRUE);
         y += S(kButtonHeight) + S(kMarginBottom);
@@ -993,33 +1067,47 @@ private:
     }
 
     void DrawShapes(kit::Painter& painter) override {
-        for (int i = 0; i < 2; ++i) painter.Dot(rowRect_[i], text_.rows[i].missing ? Tone::Amber : Tone::Green);
-        if (text_.done) painter.HintBox(endRect_, Tone::Green, Colors());
+        for (int i = 0; i < 2; ++i) {
+            painter.Dot(rowRect_[i], text_.rows[i].tone);
+            if (text_.rows[i].bar >= 0) painter.Bar(barRect_[i], text_.rows[i].bar, Colors());
+        }
+        if (text_.box) painter.HintBox(endRect_, text_.endTone, Colors());
     }
 
     COLORREF TextColorOf(HWND control, int* boxTone) override {
         const Palette& colors = Colors();
         for (int i = 0; i < 2; ++i) {
             if (control == state_[i]) {
-                return colors.tone[static_cast<int>(text_.rows[i].missing ? Tone::Amber : Tone::Green)];
+                return colors.tone[static_cast<int>(text_.rows[i].tone)];
             }
             if (control == how_[i]) return colors.text2;
         }
         if (control == end_) {
-            if (text_.done) *boxTone = static_cast<int>(Tone::Green);
+            if (text_.box) *boxTone = static_cast<int>(text_.endTone);
             else return colors.text2;
         }
         return colors.text;
     }
 
-    kit::ControlLook LookOf(int) override { return {}; }
+    kit::ControlLook LookOf(int id) override {
+        kit::ControlLook look;
+        look.primary = id == kIdInstall;
+        return look;
+    }
 
     void OnCommand(int id) override {
         if (id == kIdClose) {
-            PostMessageW(window_, WM_CLOSE, 0, 0);
+            if (progress_.step == RuntimesProgress::Step::Downloading) setup_.Cancel();
+            else PostMessageW(window_, WM_CLOSE, 0, 0);
             return;
         }
         if (demo_) return;
+        if (id == kIdInstall && text_.installEnabled) {
+            // A runtime that only looks missing (--pretend-runtimes) is never installed.
+            setup_.Start(missing_[0], missing_[1], window_, !PretendedRuntimes().empty());
+            SetTimer(window_, kProgressTimer, kProgressMs, nullptr);
+            Follow();
+        }
         // One of two fixed addresses, and nothing else, goes to the shell.
         if (id == kIdPageDotNet) ShellExecuteW(window_, L"open", kDotNetPage, nullptr, nullptr, SW_SHOWNORMAL);
         if (id == kIdPageAppRuntime) {
@@ -1027,18 +1115,44 @@ private:
         }
     }
 
+    // Where Install has got to. At its end the PC is looked at before the
+    // result is shown, so that an installed runtime is never called missing.
+    void Follow() {
+        progress_ = setup_.Progress();
+        if (progress_.step == RuntimesProgress::Step::Idle) {
+            KillTimer(window_, kProgressTimer);
+            Look();
+        } else {
+            Show();
+        }
+    }
+
+    // Not while an installer runs: its result is reported here. Closing during
+    // a download cancels it.
+    // Asked of the work itself: what is on screen can be a moment old.
+    bool CanClose() override {
+        return demo_ || setup_.Cancel() || setup_.Progress().step == RuntimesProgress::Step::Idle;
+    }
+
     bool OnOther(UINT message, WPARAM wParam, LPARAM) override {
         if (message == WM_TIMER && wParam == kLookTimer) {
             Look();
+            return true;
+        }
+        if (message == WM_TIMER && wParam == kProgressTimer) {
+            Follow();
             return true;
         }
         return false;
     }
 
     HWND heading_ = nullptr, intro_ = nullptr, name_[2] = {}, state_[2] = {}, how_[2] = {}, page_[2] = {};
-    HWND end_ = nullptr, close_ = nullptr;
-    RECT rowRect_[2]{}, endRect_{};
+    HWND end_ = nullptr, install_ = nullptr, close_ = nullptr;
+    RECT rowRect_[2]{}, barRect_[2]{}, endRect_{};
     RuntimesText text_;
+    bool missing_[2] = {};
+    RuntimesProgress progress_;
+    RuntimeSetup setup_;
     bool shown_ = false;
 };
 
@@ -1071,7 +1185,7 @@ bool SetupDemoKnown(const std::wstring& demo) {
     static const wchar_t* const known[] = {
         L"notinstalled", L"installing", L"installed", L"justinstalled", L"older", L"removed", L"own", L"other",
         L"off", L"idle", L"live", L"paused", L"problem", L"ready", L"nopanel", L"missing", L"net",
-        L"war", L"fileonly", L"installfail", L"nostop", L"panelopen", L"removefail", L"removedmsg", L"startfail",
+        L"war", L"fileonly", L"installfail", L"nostop", L"busy", L"panelopen", L"removefail", L"removedmsg", L"startfail",
         L"savefail"};
     const std::vector<std::wstring> words = Words(demo);
     if (words.empty()) return false;
@@ -1084,7 +1198,9 @@ bool SetupDemoKnown(const std::wstring& demo) {
 }
 
 bool RuntimesDemoKnown(const std::wstring& demo) {
-    return demo == L"ok" || demo == L"missing" || demo == L"net" || demo == L"war";
+    bool missing[2];
+    RuntimesProgress progress;
+    return RuntimesDemo(demo, missing, &progress);
 }
 
 int RunSetupWindow(HINSTANCE instance, const WindowOptions& options) {

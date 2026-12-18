@@ -33,6 +33,13 @@ inline constexpr wchar_t kDotNetPage[] = L"https://dotnet.microsoft.com/download
 inline constexpr wchar_t kAppRuntimePage[] =
     L"https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads";
 
+// What "Install" in the runtimes dialog downloads (host/runtime_setup.h).
+// .NET: always the newest release of 11.0. The Windows App Runtime: exactly
+// kAppRuntimeMinimum, so this address moves with it.
+inline constexpr wchar_t kDotNetDownload[] = L"https://aka.ms/dotnet/11.0/dotnet-runtime-win-x64.exe";
+inline constexpr wchar_t kAppRuntimeDownload[] =
+    L"https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe";
+
 struct PanelCheck {
     bool folder = true;      // panel\CameraTunnel.Panel.exe beside the host program
     bool dotNet = true;      // .NET 11 (Microsoft.NETCore.App, x64)

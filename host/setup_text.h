@@ -37,7 +37,7 @@ struct SetupFacts {
     bool fileWithoutPanel = false;
 
     // The result of the last button, shown in the advice line for a while.
-    enum class Result { None, InstallFailed, DidNotStop, PanelOpen, RemoveFailed, Removed, StartFailed,
+    enum class Result { None, InstallFailed, DidNotStop, WindowBusy, PanelOpen, RemoveFailed, Removed, StartFailed,
                         SaveFailed };
     Result result = Result::None;
 
@@ -71,20 +71,43 @@ struct SetupText {
 
 SetupText DescribeSetup(const SetupFacts& facts);
 
+// Getting the panel's runtimes (host/runtime_setup.h): what is under way, and
+// how the last try ended.
+struct RuntimesProgress {
+    enum class Step { Idle, Downloading, Approval, Installing };
+    Step step = Step::Idle;
+    // Per runtime: one can fail and the other go through, or both fail in
+    // their own ways. A download that fails concerns every runtime asked for.
+    enum class Result { None, Done, Declined, DownloadFailed, NotSaved, NotMicrosoft, InstallerFailed };
+    Result result[2] = {};       // .NET, Windows App Runtime
+    unsigned long code[2] = {};  // InstallerFailed: the installer's exit code
+    uint64_t got[2] = {}, size[2] = {};  // bytes downloaded, and to download (0: not known yet)
+};
+
 // The dialog behind "Get the runtimes…".
 struct RuntimesText {
     struct Row {
         bool missing = false;
+        Tone tone = Tone::Green;
         std::wstring name;   // ".NET 11 Runtime"
-        std::wstring state;  // "Missing" or "Installed"
-        std::wstring how;    // which download to pick; shown only while missing
+        std::wstring state;  // "Missing", "Downloading, 54 of 120 MB", "Installed"
+        int bar = -1;        // the download's progress in thousandths; -1: no bar
+        bool page = false;   // "Open Microsoft's page" and `how` are shown
+        std::wstring how;    // which download to pick there
     } rows[2];               // .NET, Windows App Runtime
-    bool done = false;       // both there: a green line instead of the note
+    bool done = false;       // both there
     std::wstring intro;
-    std::wstring end;        // the green line, or the note about administrator approval
+    bool box = false;        // `end` is an advice box in `endTone`; else a plain line
+    Tone endTone = Tone::Grey;
+    std::wstring end;
+    bool install = false;    // the Install button is shown
+    bool installEnabled = false;
+    std::wstring installButton;  // Install or Installing…
+    std::wstring closeButton;    // Close or Cancel
+    bool closeEnabled = true;
 };
 
-RuntimesText DescribeRuntimes(bool dotNetMissing, bool appRuntimeMissing);
+RuntimesText DescribeRuntimes(bool dotNetMissing, bool appRuntimeMissing, const RuntimesProgress& progress = {});
 
 inline constexpr wchar_t kSetupHeading[] = L"Camera Tunnel host program";
 inline constexpr wchar_t kRuntimesHeading[] = L"Runtimes for the panel";

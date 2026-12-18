@@ -193,6 +193,20 @@ void Painter::HintBox(const RECT& box, Tone tone, const Palette& colors) {
     graphics.ResetClip();
 }
 
+void Painter::Bar(const RECT& bar, int thousandths, const Palette& colors) {
+    const float left = static_cast<float>(bar.left), top = static_cast<float>(bar.top);
+    const float width = static_cast<float>(bar.right - bar.left), height = static_cast<float>(bar.bottom - bar.top);
+    ::Gdiplus::GraphicsPath shape;
+    Rounded(shape, left, top, width, height, height / 2);
+    const ::Gdiplus::SolidBrush back(ToColor(colors.buttonStroke));
+    impl_->graphics.FillPath(&back, &shape);
+    impl_->graphics.SetClip(&shape);
+    const ::Gdiplus::SolidBrush fill(ToColor(colors.accent));
+    const int part = thousandths < 0 ? 0 : thousandths > 1000 ? 1000 : thousandths;
+    impl_->graphics.FillRectangle(&fill, left, top, width * static_cast<float>(part) / 1000.0f, height);
+    impl_->graphics.ResetClip();
+}
+
 void PaintControl(const NMCUSTOMDRAW& draw, const Palette& colors, HBRUSH windowBrush, HFONT font,
                   int dpi, const ControlLook& look) {
     const auto S = [dpi](int px) { return Scale(px, dpi); };

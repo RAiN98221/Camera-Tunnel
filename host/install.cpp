@@ -336,7 +336,7 @@ bool CloseWindowsOf(const std::wstring& exePath, unsigned long waitMs) {
         if (WaitForSingleObject(process, left) != WAIT_OBJECT_0) allGone = false;
         CloseHandle(process);
     }
-    if (!allGone) Log("a setup window of the installed copy did not close (it may be installing or removing)");
+    if (!allGone) Log("a setup window of the installed copy did not close (it may be installing, removing, or getting the runtimes)");
     return allGone;
 }
 
@@ -413,14 +413,19 @@ InstallResult Install() {
         Log("install: FAILED, cannot find this program's own file");
         return InstallResult::Failed;
     }
+    // The installed file is also held open by the installed copy's setup
+    // window or runtimes dialog, if one is open (the Start menu and the tray
+    // open them). They show nothing that will still be true afterwards. One
+    // that is busy (installing, removing, or getting the runtimes) stays open,
+    // so that is found out first, while the host program still runs.
+    if (!SameFile(self, target) && !CloseWindowsOf(target, 5000)) {
+        Log("install: FAILED, the window above is busy; nothing was changed");
+        return InstallResult::WindowBusy;
+    }
     if (!StopRunningInstance()) {
         Log("install: FAILED, the running copy did not stop; nothing was changed");
         return InstallResult::DidNotStop;
     }
-    // The installed file is also held open by the installed copy's setup
-    // window or runtimes dialog, if one is open (the Start menu and the tray
-    // open them). They show nothing that will still be true afterwards.
-    if (!SameFile(self, target)) CloseWindowsOf(target, 5000);
     SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
     bool panelOk = true;
     if (!SameFile(self, target)) {
@@ -492,11 +497,14 @@ InstallResult Install() {
 RemoveResult Uninstall() {
     const std::wstring dir = InstallDir();
     const std::wstring target = InstalledExePath();
+    if (!CloseWindowsOf(target, 5000)) {  // as in Install; never this process's own window
+        Log("uninstall: FAILED, the window above is busy; nothing was changed");
+        return RemoveResult::WindowBusy;
+    }
     if (!StopRunningInstance()) {
         Log("uninstall: FAILED, the running copy did not stop; nothing was changed");
         return RemoveResult::DidNotStop;
     }
-    CloseWindowsOf(target, 5000);  // as in Install; never this process's own window
 
     // The panel first: it is the one thing that can be in use. If it is,
     // everything else stays as it is, the entry under Installed apps included,

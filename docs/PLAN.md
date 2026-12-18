@@ -264,7 +264,7 @@ What it adds:
 
 - **Setup window** in `cameratunnel-host.exe`: double-clicking the file anywhere but in its installed folder opens it, with Install, Update, Reinstall, Remove, Open or Start, and the sign-in checkbox. No administrator rights.
 - **Start menu entry and Installed apps entry.** The Start menu entry opens the panel (starting the program if needed); the sign-in entry starts the program with `--run`.
-- **The panel's two Microsoft runtimes** are checked: the setup window and the tray menu say when one is missing, and a dialog opens Microsoft's page for it.
+- **The panel's two Microsoft runtimes** are checked: the setup window and the tray menu say when one is missing, and a dialog installs it (since 1.2.1; in 1.2.0 it opened Microsoft's page).
 - **Blue dot for ready** on both sides' tray icons and the panel's badge.
 - **Windows DLLs from the system folder only, also their own dependencies,** in both programs (a gap found in this round: a planted `SspiCli.dll` was loaded).
 
@@ -277,3 +277,7 @@ What it adds:
 | 5. Review of the whole round (`/code-review medium` and `/security-review`, the user's choice) | Done, approved (`dd2a876`): four fixes, no security finding |
 
 Installed on the host on 2026-12-17 at the user's request (1.2.0, with `--install` from the build folder, the same code as the setup window's Update). The user installed the 1.2.0 VM app the same day.
+
+### Follow-up: the dialog installs the runtimes (1.2.1, 2026-12-18)
+
+Asked for by the user after a second PC kept saying "Missing" although Microsoft's pages had been used. The mockup was signed off on 2026-12-18; built and checked the same day (details in [PLAN-UI.md](PLAN-UI.md)). Open: the first real installation on a PC without the runtimes, and the security review of this change.

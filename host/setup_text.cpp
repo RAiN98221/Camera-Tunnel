@@ -30,6 +30,11 @@ bool ResultWords(Result result, Tone* tone, std::wstring* words) {
             *words = L"The running Camera Tunnel did not stop, so nothing was changed. Quit it from its "
                      L"icon next to the clock, then try again.";
             return true;
+        case Result::WindowBusy:
+            *tone = Tone::Amber;
+            *words = L"Another Camera Tunnel window is installing something right now, so nothing was changed. "
+                     L"Wait until it has finished, then try again.";
+            return true;
         case Result::PanelOpen:
             *tone = Tone::Amber;
             *words = L"Installed, but the open panel could not be replaced. Close the panel, then press "
@@ -234,24 +239,126 @@ SetupText DescribeSetup(const SetupFacts& facts) {
     return text;
 }
 
-RuntimesText DescribeRuntimes(bool dotNetMissing, bool appRuntimeMissing) {
+RuntimesText DescribeRuntimes(bool dotNetMissing, bool appRuntimeMissing, const RuntimesProgress& progress) {
+    using Step = RuntimesProgress::Step;
+    using Outcome = RuntimesProgress::Result;
+    constexpr int kAboutMb[2] = {32, 120};  // before the download has said
+    constexpr uint64_t kMb = 1024 * 1024;
+    const bool missing[2] = {dotNetMissing, appRuntimeMissing};
+    const Step step = progress.step;
+    const bool idle = step == Step::Idle;
+
     RuntimesText text;
+    text.done = !dotNetMissing && !appRuntimeMissing;
     text.intro = L"The panel is the small window that opens from the Camera Tunnel icon. It needs two free "
-                 L"runtimes from Microsoft. Camera Tunnel downloads nothing itself: the buttons open "
-                 L"Microsoft’s pages in your browser.";
-    text.rows[0].missing = dotNetMissing;
+                 L"runtimes from Microsoft.";
+    if (!text.done) text.intro += L" Install gets what is missing from Microsoft and installs it.";
     text.rows[0].name = L".NET 11 Runtime";
     text.rows[0].how = L"On that page, under “.NET Runtime”, choose the x64 installer for Windows. Not the "
                        L"SDK, the Desktop Runtime or the ASP.NET Core Runtime.";
-    text.rows[1].missing = appRuntimeMissing;
     text.rows[1].name = L"Windows App Runtime 2.7";
-    text.rows[1].how = L"On that page, choose the x64 installer of version 2.7.";
-    for (RuntimesText::Row& row : text.rows) row.state = row.missing ? L"Missing" : L"Installed";
-    text.done = !dotNetMissing && !appRuntimeMissing;
-    text.end = text.done ? L"Both are installed. The panel is ready: left-click the Camera Tunnel icon next to "
-                           L"the clock."
-                         : L"Microsoft’s installers ask for administrator approval. This window notices by "
-                           L"itself when a runtime has been installed; nothing has to be reinstalled.";
+    text.rows[1].how = L"On that page, choose the x64 installer of the newest version 2.7.";
+
+    // How the last try ended, as long as the runtime is still missing.
+    Outcome result[2] = {};
+    bool any[8] = {};  // by Outcome
+    for (int i = 0; i < 2; ++i) {
+        if (idle && missing[i]) result[i] = progress.result[i];
+        any[static_cast<int>(result[i])] = true;
+    }
+    const auto has = [&any](Outcome outcome) { return any[static_cast<int>(outcome)]; };
+    for (int i = 0; i < 2; ++i) {
+        RuntimesText::Row& row = text.rows[i];
+        row.missing = missing[i];
+        if (!missing[i]) {
+            row.state = L"Installed";
+        } else if (step == Step::Downloading) {
+            const uint64_t size = progress.size[i], got = progress.got[i];
+            row.tone = Tone::Grey;
+            row.bar = size == 0 ? 0 : static_cast<int>(got * 1000 / size);
+            if (size != 0 && got >= size) {
+                row.state = L"Downloaded";
+            } else {
+                const uint64_t of = size == 0 ? static_cast<uint64_t>(kAboutMb[i]) : (size + kMb / 2) / kMb;
+                row.state = L"Downloading, " + std::to_wstring(got / kMb) + L" of " + std::to_wstring(of) + L" MB";
+            }
+        } else if (step == Step::Approval) {
+            row.tone = Tone::Grey;
+            row.state = L"Downloaded";
+        } else if (step == Step::Installing) {
+            row.tone = Tone::Grey;
+            row.state = L"Installing…";
+        } else {
+            const bool failed = result[i] == Outcome::InstallerFailed;
+            row.tone = failed ? Tone::Red : Tone::Amber;
+            row.state = failed ? L"Failed" : L"Missing";
+            row.page = result[i] != Outcome::None && result[i] != Outcome::Declined;
+        }
+    }
+
+    const auto box = [&text](Tone tone, const std::wstring& words) {
+        text.box = true;
+        text.endTone = tone;
+        text.end = words;
+    };
+    if (text.done) {
+        box(Tone::Green, L"Both are installed. The panel is ready: left-click the Camera Tunnel icon next to "
+                         L"the clock.");
+    } else if (step == Step::Downloading) {
+        text.end = L"Downloading from Microsoft. Nothing is installed until Microsoft’s signature on the files "
+                   L"has been checked.";
+    } else if (step == Step::Approval) {
+        box(Tone::Blue, L"Windows is asking for your approval. Click Yes to install the .NET runtime.");
+    } else if (step == Step::Installing) {
+        box(Tone::Grey, L"Installing. This can take a minute or two.");
+    } else if (has(Outcome::DownloadFailed)) {
+        box(Tone::Red, L"The download did not work. Check the internet connection and press Install again, or "
+                       L"use Microsoft’s pages.");
+    } else if (has(Outcome::NotSaved)) {
+        box(Tone::Red, std::wstring(L"The download could not be kept on this PC. The disk may be full, or an "
+                                    L"antivirus program may have blocked the file. Press Install to try again, "
+                                    L"or use Microsoft’s pages. Details are in the log: ") + kLogWords);
+    } else if (has(Outcome::NotMicrosoft)) {
+        box(Tone::Red, L"A downloaded file did not carry Microsoft’s signature. It was deleted and not started. "
+                       L"Press Install to try again, or use Microsoft’s pages.");
+    } else if (has(Outcome::Declined) || has(Outcome::InstallerFailed) || has(Outcome::Done)) {
+        // One sentence for each runtime, then what to do about the worst.
+        std::wstring words;
+        for (int i = 0; i < 2; ++i) {
+            const std::wstring name = i == 0 ? L".NET runtime" : L"Windows App Runtime";
+            if (result[i] == Outcome::Declined) {
+                words += L"The " + name + L" was not installed, because the Windows prompt was not approved. ";
+            } else if (result[i] == Outcome::InstallerFailed) {
+                wchar_t code[32];
+                swprintf_s(code, progress.code[i] >= 0x80000000ul ? L"0x%08lX" : L"%lu", progress.code[i]);
+                words += L"Microsoft’s installer for the " + name + L" reported a problem (code " + code + L"). ";
+            } else if (result[i] == Outcome::Done) {
+                words += L"The installer for the " + name + L" finished, but Windows does not list it for your "
+                         L"account yet. ";
+            }
+        }
+        if (has(Outcome::InstallerFailed)) {
+            box(Tone::Red, words + L"Press Install to try again, or use Microsoft’s page. Details are in the log: " +
+                           kLogWords);
+        } else if (has(Outcome::Done)) {
+            box(Tone::Amber, words + L"Sign out of Windows and in again. If it is still missing then, use "
+                             L"Microsoft’s page.");
+        } else {
+            box(Tone::Amber, words + L"Press Install to be asked again.");
+        }
+    } else {
+        const int size = (dotNetMissing ? kAboutMb[0] : 0) + (appRuntimeMissing ? kAboutMb[1] : 0);
+        text.end = L"The download is about " + std::to_wstring(size) + L" MB. " +
+                   (dotNetMissing ? L"Windows then asks once for your approval, for the .NET runtime: click Yes."
+                                  : L"Windows should not ask for approval for this one.");
+    }
+
+    const bool busy = step == Step::Approval || step == Step::Installing;
+    text.install = !text.done && step != Step::Downloading;
+    text.installEnabled = text.install && idle;
+    text.installButton = busy ? L"Installing…" : L"Install";
+    text.closeButton = step == Step::Downloading ? L"Cancel" : L"Close";
+    text.closeEnabled = !busy;
     return text;
 }
 

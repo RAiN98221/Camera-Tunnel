@@ -210,6 +210,11 @@ void SayHowRemovalWent(RemoveResult result) {
                 L"Quit it from its icon next to the clock, then use Uninstall again.",
                 MB_ICONWARNING);
             break;
+        case RemoveResult::WindowBusy:
+            Say(L"Another Camera Tunnel window is installing something right now, so nothing was "
+                L"changed.\n\nWait until it has finished, then use Uninstall again.",
+                MB_ICONWARNING);
+            break;
         case RemoveResult::Incomplete:
             Say(L"Camera Tunnel could not be removed completely.\n\n"
                 L"Close its panel if it is open, then use Uninstall again. Details are in the "

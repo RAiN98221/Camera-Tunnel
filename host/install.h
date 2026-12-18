@@ -51,7 +51,8 @@ inline constexpr wchar_t kRuntimesWindowClass[] = L"CameraTunnelHostRuntimes";
 // Asks every setup window and runtimes dialog that runs from the given program
 // file (compared as files), other than this process's own, to close, and
 // waits up to `waitMs` for their processes to end. True if none is left. A
-// window in the middle of an install or a removal does not close.
+// window in the middle of an install (the runtimes' too) or a removal does not
+// close.
 bool CloseWindowsOf(const std::wstring& exePath, unsigned long waitMs);
 
 // Full path of the Start menu shortcut; empty if the folder cannot be found.
@@ -81,6 +82,7 @@ enum class InstallResult {
     Done,
     PanelNotReplaced,  // installed and running, but an open panel kept its old files
     DidNotStop,        // the running copy did not stop; nothing was changed
+    WindowBusy,        // a window of the installed copy is installing something; nothing was changed
     NotStarted,        // installed, but the installed copy could not be started
     Failed,            // something could not be written; the log says what
 };
@@ -89,6 +91,7 @@ InstallResult Install();
 enum class RemoveResult {
     Done,
     DidNotStop,  // the running copy did not stop; nothing was changed
+    WindowBusy,  // as in InstallResult
     Incomplete,  // something is left; the log says what
 };
 RemoveResult Uninstall();

@@ -97,6 +97,8 @@ public:
     void Dot(const RECT& row, Tone tone);
     // An advice box: tinted, with rounded corners and a bar in the dot's colour on the left.
     void HintBox(const RECT& box, Tone tone, const Palette& colors);
+    // A thin progress bar, filled to `thousandths`.
+    void Bar(const RECT& bar, int thousandths, const Palette& colors);
 
 private:
     struct Impl;

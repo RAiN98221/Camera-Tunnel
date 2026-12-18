@@ -264,6 +264,17 @@
   .rt-row .name { font-weight: 600; }
   .rt-row .state { color: var(--tone); font-weight: 600; }
   .rt-row .how { grid-column: 2 / 4; color: var(--text2); font-size: 12.5px; }
+  .rt-bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--native-btn-stroke); overflow: hidden; }
+  .rt-bar i { display: block; height: 100%; background: var(--accent); }
+  .uac {
+    width: 400px; max-width: 100%; margin-top: 14px; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden;
+    background: var(--window); box-shadow: var(--shadow);
+  }
+  .uac-head { background: var(--accent); color: var(--on-accent); font-size: 12px; padding: 10px 16px; }
+  .uac-head b { display: block; font-size: 15px; font-weight: 600; margin-top: 4px; }
+  .uac-body { padding: 14px 16px 16px; }
+  .uac-body .nbtn { flex: 1; justify-content: center; cursor: pointer; }
+  .nbtn[data-rt] { cursor: pointer; }
   .win-text { margin: 0 0 4px; font-size: 13px; color: var(--text); }
   .win-text.dim { color: var(--text2); margin-top: 12px; }
 
@@ -300,8 +311,10 @@
     list on the host panel are clickable. <b>Signed off on 2026-12-17:</b> a blue dot on the tray icons in the
     ready state (see Icon design, or pick Idle); the host's setup window with its “Get the runtimes” dialog,
     its Start menu entry and its entry under Installed apps (the last boxes under Host PC).
-    <b>Also signed off on 2026-12-17:</b> the additions found while planning the code, listed in the first
-    section below the icons.
+    <b>Also signed off on 2026-12-17:</b> the additions found while planning the code, listed below the icons.
+    <b>Signed off on 2026-12-18:</b> the “Get the runtimes” dialog installs the runtimes itself
+    (under Host PC, below the setup window; what changes is in the first section below the icons).
+    <b>Three messages are newer and wait for sign-off:</b> they are listed in that section.
   </p>
 
   <div class="columns">
@@ -347,6 +360,7 @@
       <div class="exhibit">
         <h3>“Get the runtimes” dialog</h3>
         <p class="what" id="host-rt-what"></p>
+        <div class="pick"><span>Step</span><div class="seg" id="seg-rtstep"></div></div>
         <div class="stage" id="host-rt"></div>
       </div>
 
@@ -405,6 +419,25 @@
   </section>
 
   <section class="side wide">
+    <h2>Signed off on 2026-12-18: the dialog installs the runtimes itself</h2>
+    <p>Why: on a second PC the runtimes stayed “Missing” after Microsoft's pages had been used, and the dialog could not say why. Now one button does it. Press Install in the “Get the runtimes” dialog under Host PC to play it.</p>
+    <ul class="plain">
+      <li><b>One button, Install:</b> it downloads only what is missing, the .NET 11 runtime (about 32 MB) and the Windows App Runtime 2.7 (about 120 MB), from fixed Microsoft addresses. Nothing is downloaded before you press it, and Cancel stops the download.</li>
+      <li><b>One Windows prompt, for the .NET runtime:</b> Windows shows it and only you can answer it. The Windows App Runtime is installed for your account, which by Microsoft's documentation needs no approval; this is checked while building.</li>
+      <li><b>Microsoft's signature is checked</b> on every file before it is started. A file without it is deleted.</li>
+      <li><b>Every failure is named:</b> you clicked No, the download failed, the file was not Microsoft's, or the installer reported a problem (with its code, also in the log). Install tries again, only for what is still missing.</li>
+      <li><b>Microsoft's pages stay as the way out:</b> the “Open Microsoft’s page” buttons and the line saying which download to pick now appear only after a failure other than your No. Installing by hand still turns the lines green.</li>
+      <li><b>Added while building, waiting for sign-off</b> (three messages):
+        <b>“Installed but not listed”</b> (Step): the installer says it went well, but Windows does not list the runtime for this account; the dialog says what to do instead of only “Missing”.
+        <b>“Could not be saved”</b> (Step): the disk is full or an antivirus program blocked the file, so that this is not blamed on the internet connection.
+        <b>“Another window is busy”</b> (“After a button”, setup window): Install, Update or Remove was pressed while the installed copy's dialog is installing the runtimes; nothing is changed then, and the camera keeps running.
+        When both runtimes fail in different ways, the box has one sentence for each.</li>
+      <li><b>What this replaces:</b> “Camera Tunnel downloads nothing itself”, signed off on 2026-12-17. It now uses the internet for this one purpose, when you press Install here. The camera picture still never touches a network.</li>
+      <li><b>Unchanged:</b> the setup window, its “Get the runtimes…” button, the tray menu's line, and that installing Camera Tunnel never waits for the runtimes.</li>
+    </ul>
+  </section>
+
+  <section class="side wide">
     <h2>Additions found while planning the code (signed off on 2026-12-17)</h2>
     <p>Small things the first signed-off page did not cover. The wording below is what the programs use. Decided with them: the status line at the top of the right-click menus stays without a coloured dot, because Windows draws any picture on a line that cannot be clicked in grey.</p>
     <ul class="plain">
@@ -425,7 +458,7 @@
     <ul class="plain">
       <li><b>Setup window:</b> a fourth line, “Panel”, says “Ready” or what is missing (“Needs the .NET 11 runtime”, “Needs the Windows App Runtime 2.7”, or “Needs two Microsoft runtimes”). It is shown before Install as well, so you know beforehand.</li>
       <li><b>An amber line</b> says what still works without the panel, and a <b>Get the runtimes…</b> button opens a small dialog (shown under the setup window).</li>
-      <li><b>The dialog</b> lists the two runtimes, each with “Installed” or “Missing”, one button per missing runtime that opens Microsoft's page for it in the browser, and a line saying which download to pick there (Microsoft's .NET page offers four similar ones). It follows by itself: when a runtime has been installed its line turns green, and when both are there it says the panel is ready. Nothing is downloaded or installed by Camera Tunnel itself.</li>
+      <li><b>The dialog</b> lists the two runtimes, each with “Installed” or “Missing”, one button per missing runtime that opens Microsoft's page for it in the browser, and a line saying which download to pick there (Microsoft's .NET page offers four similar ones). It follows by itself: when a runtime has been installed its line turns green, and when both are there it says the panel is ready. Nothing is downloaded or installed by Camera Tunnel itself. <b>(Replaced by the version of 2026-12-18 above.)</b></li>
       <li><b>Install is not held up, and asks nothing on the way:</b> pressing Install shows “Installing…” for a few seconds and then “Installed”, whether the runtimes are there or not. The Panel line and the amber line are there before, during and after, so what is still needed is always on screen. Everything but the panel works without the runtimes, and the panel starts working as soon as they are there. No reinstall is needed. (The Install button in the mockup is clickable; “Being installed” and “Just installed” are also in the switch above the window.)</li>
       <li><b>Tray icon:</b> while the runtimes are missing a left click opens the right-click menu instead of an error message from Windows, and “Open Camera Tunnel” is greyed, in the menu and in the setup window.</li>
       <li><b>What you cannot do meanwhile:</b> choose another camera or change the two switches; those are in the panel. Pause, Open log and Quit are in the menu.</li>
@@ -486,6 +519,7 @@
                r: "ok",              // r: the panel's two Microsoft runtimes, ok or missing; or no panel folder
                c: "file",            // c: which copy shows the setup window
                o: "installed",       // o: which program runs, the installed one or another copy
+               g: "ready",           // g: the step in the "Get the runtimes" dialog
                m: "none" };          // m: the result of a button, shown in the advice line for a while
 
   // One entry per situation. Text here is the proposed wording for the real programs.
@@ -495,7 +529,7 @@
       host: { tone: "blue", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
               line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
       vm: { tone: "blue", tip: "Camera Tunnel (VM): ready", menu: "Ready",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.0)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
                    ["green", "Host program", "Running"],
                    ["grey", "Camera stream", "Idle"]],
             hint: null }
@@ -506,7 +540,7 @@
               line: "Sending 1280x720 at 29 fps to the VM.", sub: "Camera delivers 1920x1080. Live for 12 min.",
               menu: "Live: 1280x720 at 29 fps" },
       vm: { tone: "green", tip: "Camera Tunnel (VM): live, 1280x720 at 29 fps", menu: "Live: 1280x720 at 29 fps",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.0)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
                    ["green", "Host program", "Running"],
                    ["green", "Camera stream", "Live, 1280x720 at 29 fps"]],
             hint: null }
@@ -517,7 +551,7 @@
               line: "Paused. The camera is off.", sub: "Apps in the VM see a dark picture until you resume.",
               menu: "Paused" },
       vm: { tone: "amber", tip: "Camera Tunnel (VM): paused on the host", menu: "Paused on the host",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.0)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
                    ["amber", "Host program", "Paused"],
                    ["amber", "Camera stream", "Paused on the host"]],
             hint: ["amber", "The camera is paused on the host PC. Resume it there from the Camera Tunnel icon next to the clock."] }
@@ -528,7 +562,7 @@
               line: "Cannot open “Camera (NVIDIA Broadcast)”.", sub: "Is NVIDIA Broadcast running? Retrying every second.",
               menu: "Cannot open the camera" },
       vm: { tone: "red", tip: "Camera Tunnel (VM): the host cannot open its camera", menu: "The host cannot open its camera",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.0)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
                    ["red", "Host program", "Cannot open its camera"],
                    ["grey", "Camera stream", "Waiting for the host camera"]],
             hint: ["red", "On the host PC, check that NVIDIA Broadcast is running. The picture returns by itself."] }
@@ -537,7 +571,7 @@
       label: "Host not running",
       host: null,
       vm: { tone: "red", tip: "Camera Tunnel (VM): the host program is not running", menu: "The host program is not running",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.0)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
                    ["red", "Host program", "Not running"],
                    ["grey", "Camera stream", "No connection to the host"]],
             hint: ["red", "Start Camera Tunnel on the host PC. It normally starts by itself when you sign in there."] }
@@ -717,6 +751,7 @@
     none: { label: "Nothing" },
     installfail: { label: "Install failed", tone: "red", text: "The install did not finish. Details are in the log: %LOCALAPPDATA%\\CameraTunnel\\host.log" },
     nostop: { label: "Did not stop", tone: "red", text: "The running Camera Tunnel did not stop, so nothing was changed. Quit it from its icon next to the clock, then try again." },
+    busy: { label: "Another window is busy", tone: "amber", text: "Another Camera Tunnel window is installing something right now, so nothing was changed. Wait until it has finished, then try again." },
     panelopen: { label: "Panel was open", tone: "amber", text: "Installed, but the open panel could not be replaced. Close the panel, then press Reinstall." },
     removefail: { label: "Remove failed", tone: "red", text: "Camera Tunnel could not be removed completely. Close its panel if it is open, then press Remove again. Details are in the log: %LOCALAPPDATA%\\CameraTunnel\\host.log" },
     removed: { label: "Removed", tone: "grey", text: "Camera Tunnel was removed from this PC. Its log folder was kept." },
@@ -733,7 +768,7 @@
     var other = view.o === "other" && !!host && !gone && !installing;   // a copy from a download or build folder runs
     var running = installed && !!host && !other;
     var first = gone ? ["red", "Installation", "Not installed"]
-              : view.h === "installed" || view.h === "justinstalled" ? ["green", "Installation", "Installed (version 1.2.0)"]
+              : view.h === "installed" || view.h === "justinstalled" ? ["green", "Installation", "Installed (version 1.2.1)"]
               : view.h === "older" ? ["amber", "Installation", "Installed (an older version)"]
               : installing ? ["grey", "Installation", "Installing…"]
               : ["red", "Installation", "Not installed"];
@@ -821,29 +856,94 @@
       "</span>Start when I sign in</div></div></div>";
   }
 
-  // The dialog behind "Get the runtimes…" (signed off 2026-12-17). It only explains and opens
-  // Microsoft's pages; it downloads nothing.
+  // The dialog behind "Get the runtimes…". Version of 2026-12-18, signed off: it downloads
+  // what is missing from Microsoft, checks the signature and installs it. view.g is the step.
+  var RT_STEPS = [["ready", "Before"], ["download", "Downloading"], ["prompt", "Windows asks"],
+                  ["installing", "Installing"], ["done", "Done"], ["declined", "You clicked No"],
+                  ["offline", "Download failed"], ["notsaved", "Could not be saved"], ["badfile", "Not Microsoft’s file"], ["failed", "Installer failed"],
+                  ["notlisted", "Installed but not listed"]];
+  function rtMissing() { return view.r === "missing" || view.r === "net" || view.r === "war"; }
+  function rtStep() { return rtMissing() ? (view.g === "done" ? "ready" : view.g) : "done"; }
+
+  // Keeps the step and the "Panel runtimes" switch telling the same story.
+  function rtSetStep(step) {
+    view.g = step;
+    if (step === "done") view.r = "ok";
+    else if (step === "notlisted") view.r = "war";
+    else if (step === "declined") view.r = "net";       // the other one went through
+    else if (step === "failed") view.r = "war";         // .NET went through
+    else if (!rtMissing() || (step === "prompt" && view.r === "war")) view.r = "missing";
+  }
+  // Pressing Install plays the steps; the Windows prompt waits for Yes or No.
+  function rtPlay(step, wait) {
+    view.g = step;
+    if (!wait) return;
+    setTimeout(function () {
+      if (view.g !== step || !rtMissing()) return;
+      if (step === "download") rtPlay(view.r === "war" ? "installing" : "prompt", view.r === "war");
+      else rtSetStep("done");
+      render();
+    }, 1800);
+  }
+
   function runtimesDialog() {
-    function row(missing, name, how) {
-      return '<div class="rt-row tone-' + (missing ? "amber" : "green") + '"><span class="dot"></span>' +
-        '<span><span class="name">' + esc(name) + '</span> &nbsp;<span class="state">' + (missing ? "Missing" : "Installed") + "</span></span>" +
-        (missing ? '<button class="nbtn">Open Microsoft’s page</button>' : "<span></span>") +
-        (missing ? '<span class="how">' + esc(how) + "</span>" : "") + "</div>";
-    }
+    var step = rtStep();
     var net = view.r === "missing" || view.r === "net";
     var war = view.r === "missing" || view.r === "war";
-    var done = !net && !war;
+    var pages = step === "offline" || step === "notsaved" || step === "badfile" || step === "failed" || step === "notlisted";
+    function row(missing, name, size, now, how) {
+      var state = !missing ? "Installed"
+                : step === "download" ? (now < size ? "Downloading, " + now + " of " + size + " MB" : "Downloaded")
+                : step === "prompt" ? "Downloaded"
+                : step === "installing" ? "Installing…"
+                : step === "failed" ? "Failed" : "Missing";
+      var tone = !missing ? "green" : step === "failed" ? "red"
+               : step === "download" || step === "prompt" || step === "installing" ? "grey" : "amber";
+      return '<div class="rt-row tone-' + tone + '"><span class="dot"></span>' +
+        '<span><span class="name">' + esc(name) + '</span> &nbsp;<span class="state">' + state + "</span></span>" +
+        (missing && pages ? '<button class="nbtn">Open Microsoft’s page</button>' : "<span></span>") +
+        (missing && step === "download" ? '<span class="rt-bar"><i style="width:' + Math.round(100 * now / size) + '%"></i></span>' : "") +
+        (missing && pages ? '<span class="how">' + esc(how) + "</span>" : "") + "</div>";
+    }
+    var size = (net ? 32 : 0) + (war ? 120 : 0);
+    var below = {
+      ready: ["", "The download is about " + size + " MB. " + (net
+        ? "Windows then asks once for your approval, for the .NET runtime: click Yes."
+        : "Windows should not ask for approval for this one.")],
+      download: ["", "Downloading from Microsoft. Nothing is installed until Microsoft’s signature on the files has been checked."],
+      prompt: ["blue", "Windows is asking for your approval. Click Yes to install the .NET runtime."],
+      installing: ["grey", "Installing. This can take a minute or two."],
+      done: ["green", "Both are installed. The panel is ready: left-click the Camera Tunnel icon next to the clock."],
+      declined: ["amber", "The .NET runtime was not installed, because the Windows prompt was not approved. Press Install to be asked again."],
+      offline: ["red", "The download did not work. Check the internet connection and press Install again, or use Microsoft’s pages."],
+      notsaved: ["red", "The download could not be kept on this PC. The disk may be full, or an antivirus program may have blocked the file. Press Install to try again, or use Microsoft’s pages. Details are in the log: " + HOST_LOG],
+      badfile: ["red", "A downloaded file did not carry Microsoft’s signature. It was deleted and not started. Press Install to try again, or use Microsoft’s pages."],
+      failed: ["red", "Microsoft’s installer for the Windows App Runtime reported a problem (code 0x80073D02). Press Install to try again, or use Microsoft’s page. Details are in the log: " + HOST_LOG],
+      notlisted: ["amber", "The installer for the " + (net ? ".NET runtime" : "Windows App Runtime") + " finished, but Windows does not list it for your account yet. Sign out of Windows and in again. If it is still missing then, use Microsoft’s page."]
+    }[step];
+    var busy = step === "prompt" || step === "installing";
+    var buttons = step === "done" ? '<button class="nbtn" style="margin-left:auto">Close</button>'
+      : step === "download" ? '<button class="nbtn" data-rt="cancel" style="margin-left:auto">Cancel</button>'
+      : '<button class="nbtn primary"' + (busy ? " disabled" : ' data-rt="install"') + ">" + (busy ? "Installing…" : "Install") + "</button>" +
+        '<button class="nbtn" style="margin-left:auto"' + (busy ? " disabled" : "") + ">Close</button>";
     return '<div class="window"><div class="titlebar">' + icon("grey", 16, "host") + "<span>Camera Tunnel</span>" +
       '<span class="close">' + GLYPH.close + "</span></div>" +
       '<div class="win-body"><p class="win-heading">Runtimes for the panel</p>' +
-      '<p class="win-text">The panel is the small window that opens from the Camera Tunnel icon. It needs two free runtimes from Microsoft. ' +
-      "Camera Tunnel downloads nothing itself: the buttons open Microsoft’s pages in your browser.</p>" +
-      row(net, ".NET 11 Runtime", "On that page, under “.NET Runtime”, choose the x64 installer for Windows. Not the SDK, the Desktop Runtime or the ASP.NET Core Runtime.") +
-      row(war, "Windows App Runtime 2.7", "On that page, choose the x64 installer of version 2.7.") +
-      (done
-        ? '<p class="hint tone-green">Both are installed. The panel is ready: left-click the Camera Tunnel icon next to the clock.</p>'
-        : '<p class="win-text dim">Microsoft’s installers ask for administrator approval. This window notices by itself when a runtime has been installed; nothing has to be reinstalled.</p>') +
-      '<div class="nbtns"><button class="nbtn" style="margin-left:auto">Close</button></div></div></div>';
+      '<p class="win-text">The panel is the small window that opens from the Camera Tunnel icon. It needs two free runtimes from Microsoft.' +
+      (step === "done" ? "" : " Install gets what is missing from Microsoft and installs it.") + "</p>" +
+      row(net, ".NET 11 Runtime", 32, 32, "On that page, under “.NET Runtime”, choose the x64 installer for Windows. Not the SDK, the Desktop Runtime or the ASP.NET Core Runtime.") +
+      row(war, "Windows App Runtime 2.7", 120, 54, "On that page, choose the x64 installer of the newest version 2.7.") +
+      '<p class="' + (below[0] ? "hint tone-" + below[0] : "win-text dim") + '">' + esc(below[1]) + "</p>" +
+      '<div class="nbtns">' + buttons + "</div></div></div>" +
+      (step === "prompt" ? uacPrompt() : "");
+  }
+
+  // Windows draws this one, not Camera Tunnel; only roughly like the real thing.
+  function uacPrompt() {
+    return '<div class="uac"><div class="uac-head">User Account Control<b>Do you want to allow this app to make changes to your device?</b></div>' +
+      '<div class="uac-body"><p class="win-heading">Microsoft .NET Runtime (x64)</p>' +
+      '<p class="win-text">Verified publisher: Microsoft</p>' +
+      '<div class="nbtns"><button class="nbtn primary" data-rt="yes">Yes</button><button class="nbtn" data-rt="no">No</button></div></div></div>';
   }
 
   function hostStartMenu() {
@@ -855,7 +955,7 @@
 
   function hostInstalledApps() {
     if (view.h === "notinstalled" || view.h === "installing") return '<div class="note">Nothing yet: the entry appears once Camera Tunnel is installed.</div>';
-    var version = view.h === "older" ? "1.1.0" : "1.2.0";
+    var version = view.h === "older" ? "1.1.0" : "1.2.1";
     return '<div class="applist"><div class="app-row">' + icon("grey", 24, "host") +
       '<div><div class="name">Camera Tunnel</div><div class="sub">' + version + "  |  Camera Tunnel  |  12/17/2026</div></div>" +
       '<div class="end">37 MB &nbsp; ⋯</div></div>' +
@@ -935,13 +1035,16 @@
 
     segment("seg-hostsetup", "h", Object.keys(HOST_SETUP).map(function (key) { return [key, HOST_SETUP[key].label]; }));
     segment("seg-runtimes", "r", [["ok", "Installed"], ["missing", "Both missing"], ["net", ".NET missing"], ["war", "Windows App Runtime missing"], ["nopanel", "No panel folder"], ["fileonly", "Panel installed, not with this file"]]);
+    document.getElementById("seg-rtstep").innerHTML = RT_STEPS.map(function (step) {
+      return '<button type="button" data-step="' + step[0] + '" aria-pressed="' + (rtStep() === step[0]) + '">' + esc(step[1]) + "</button>";
+    }).join("");
     segment("seg-copy", "c", [["file", "The setup file"], ["installed", "The installed copy"], ["removed", "The installed copy, after Remove"]]);
     segment("seg-other", "o", [["installed", "The installed one"], ["other", "Another copy"]]);
     segment("seg-result", "m", Object.keys(HOST_RESULTS).map(function (key) { return [key, HOST_RESULTS[key].label]; }));
     document.getElementById("host-uninstalled").innerHTML = hostUninstalled();
     document.getElementById("host-rt-what").textContent = panelOk || view.r === "nopanel"
-      ? "Opened by the Get the runtimes button, which is only there while a runtime is missing. Shown here as it looks at the end, when both are installed; use the Panel runtimes switch above for the other cases."
-      : "Opened by the Get the runtimes button in the setup window, or by the same line in the icon's right-click menu. It stays open while you install; each line turns green by itself.";
+      ? "Shown here as it looks at the end, when both are installed. Pick “Before” and press Install to play it from the start."
+      : "Opened by the Get the runtimes button in the setup window, or by the same line in the icon's right-click menu. Press Install to play it; the switch shows each step and each failure.";
     document.getElementById("host-rt").innerHTML = runtimesDialog();
     document.getElementById("host-setup").innerHTML = hostSetupWindow(host);
     var hostAbsent = view.h === "notinstalled" || view.h === "installing";
@@ -970,11 +1073,19 @@
   }
 
   document.addEventListener("click", function (event) {
-    var target = event.target.closest("[data-set],[data-go],[data-toggle],[data-camera],[data-combo]");
+    var target = event.target.closest("[data-set],[data-go],[data-toggle],[data-camera],[data-combo],[data-step],[data-rt]");
     var hadCombo = view.comboOpen;
     view.comboOpen = false;
     if (!target) { if (hadCombo) render(); return; }
-    if (target.dataset.set) {
+    if (target.dataset.step) {
+      rtSetStep(target.dataset.step);
+    } else if (target.dataset.rt) {
+      if (target.dataset.rt === "install") rtPlay("download", true);
+      else if (target.dataset.rt === "yes") rtPlay("installing", true);
+      else if (target.dataset.rt === "no") rtSetStep("declined");
+      else view.g = "ready";
+    } else if (target.dataset.set) {
+      if (target.dataset.set === "r") view.g = "ready";
       view[target.dataset.set] = target.dataset.value;
       // Pressing Install in the host's setup window: a moment of "Installing…", then the result.
       if (target.dataset.set === "h" && view.h === "installing" && target.classList.contains("nbtn")) {
