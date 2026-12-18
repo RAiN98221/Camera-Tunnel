@@ -42,3 +42,6 @@ jobs:
 
       - name: Tests with a device
         run: bash linux/tests/loopback_test.sh build-linux/camera-tunnel-probe
+
+      - name: Tests with Chrome
+        run: python3 linux/tests/chrome_test.py build-linux/camera-tunnel-probe

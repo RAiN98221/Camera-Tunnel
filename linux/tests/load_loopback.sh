@@ -22,4 +22,4 @@ sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="NVIDIA Broadca
 sudo udevadm settle  # or it puts its own access rights back after the chmod below
 ls -l /dev/video* > "$log" 2>&1 || fail "no device"
 sudo chmod a+rw /dev/video*
-echo "kernel $kernel, v4l2loopback $(cat /sys/module/v4l2loopback/version)"
+echo "::notice title=driver::kernel $kernel, package $(dpkg-query -W -f '${Version}' v4l2loopback-dkms), module $(modinfo -F version v4l2loopback), $(modinfo -F filename v4l2loopback)"

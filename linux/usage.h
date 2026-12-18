@@ -56,7 +56,7 @@ public:
     // camera is in use.
     bool Wait(int timeoutMs);
 
-    const UsageCounter& counter() const { return counter_; }
+    uint32_t eventType() const { return eventType_; }
 
     // For the test program: called for every single thing noticed.
     void (*onNews)(const char* what, int64_t nowMs) = nullptr;

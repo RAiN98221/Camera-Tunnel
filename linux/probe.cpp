@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <dirent.h>
+#include <linux/videodev2.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -122,7 +123,6 @@ int main(int argc, char** argv) {
     const std::string module = "/sys/module/v4l2loopback/";
     std::printf("Camera Tunnel probe\n");
     std::printf("kernel          %s\n", system.release);
-    std::printf("v4l2loopback    %s\n", FirstLine(module + "version").c_str());
     std::printf("exclusive_caps  %s\n", FirstLine(module + "parameters/exclusive_caps").c_str());
 
     std::vector<std::string> seen;
@@ -152,7 +152,10 @@ int main(int argc, char** argv) {
     watcher.onNews = News;
     const UsageWatcher::Method method = watcher.Start(camera.fd(), devicePath);
     std::printf("notices use by  %s\n\n",
-                method == UsageWatcher::Method::DriverEvent    ? "the driver's own event"
+                method == UsageWatcher::Method::DriverEvent
+                    ? watcher.eventType() == V4L2_EVENT_PRIVATE_START
+                          ? "the driver's own event (Ubuntu's number)"
+                          : "the driver's own event (upstream's number)"
                 : method == UsageWatcher::Method::OpenAndClose ? "opens and closes"
                                                                : "NOTHING: neither way works");
     Say("ready; the camera is at rest. Ctrl+C ends the test");
