@@ -6,6 +6,8 @@ Full design and step list: [docs/PLAN.md](docs/PLAN.md). Update its Status secti
 
 User interface round (approved 2026-12-16; installed on the host and in the VM on 2026-12-17, VM checks still open): [docs/PLAN-UI.md](docs/PLAN-UI.md), with its own Status section. The mockup, [docs/mockups/ui.html](docs/mockups/ui.html), is the specification for layout, wording, states and icons.
 
+Ubuntu round (approved 2026-12-18, in progress): the camera in an Ubuntu VM, with the same host program for every VM: [docs/PLAN-LINUX.md](docs/PLAN-LINUX.md), with its own Status section.
+
 ## How the user wants work done
 
 Stated by the user on 2026-12-16.
@@ -30,7 +32,8 @@ Stated by the user on 2026-12-16.
 - Camera only. No microphone.
 - C++20, MSVC, x64, static CRT (`/MT`), Windows SDK only (WRL for COM). No NuGet or third-party packages.
 - **One exception, decided by the user on 2026-12-16: the host panel** (`host/panel/`) is C# with WinUI 3 and the two Windows App SDK packages listed under Dependencies. Nothing else may use C#, .NET or a package: not the host program, not anything that runs in the VM.
-- Guest binaries must run in the VM with nothing else installed.
+- **Second exception, decided by the user on 2026-12-18: the Ubuntu side** (`linux/`) is C++20 built with GCC, and may use packages from Ubuntu's own archive (GTK 3, the indicator library, `v4l2loopback`). No packages from anywhere else. It is built on GitHub's servers (`.github/workflows/linux.yml`), because this PC cannot build Linux programs; nothing else is built there. The programs themselves still connect to nothing but the host, over VMCI.
+- Binaries for a Windows VM must run there with nothing else installed.
 - **One install in the VM must stay enough** (user, 2026-12-16), for any number of restarts. Nothing may be added that needs renewing or running by hand afterwards: no session-lifetime camera, no "run once" entries, no temporary files the camera depends on. The tray icon is optional and must never be needed for the camera to work.
 - **The VM is untrusted input to the host.** Messages from it are fixed-size, checked for magic (and for version on the video channel; a status question is answered whatever its version, on purpose), bounded, and never reach a file path, the registry or a command line. The picture size it asks for must be one of the five in `kVideoSizes` (`common/protocol.h`). It must ask for 30 frames a second (`kVideoFps`). How often it connects and how fast it reads are its own choice, so every wait on it has a time limit, and every log line it can cause without the camera being opened is rate-limited (`LogLimiter`). The lines for a stream starting and ending come once per camera opening, which takes about half a second, and the log is kept near 2 MB whatever is written. The same goes for what the host tells the VM app: it is only printed.
 - **The repo is public** (`github.com/RAiN98221/Camera-Tunnel`). Keep personal details out of every committed file and commit message: no user-profile paths (write `%LOCALAPPDATA%`, `%USERPROFILE%` or "the project folder"), no VM name or `.vmx` path, no account names, no email addresses. Commits use the GitHub noreply address set in this repo's git config; do not change it.
@@ -54,13 +57,15 @@ Stated by the user on 2026-12-16.
 | `guest/ids.h` | Camera class ID and name, shared by the DLL and the VM app | written |
 | `guest/camera/` | `cameratunnel-guest.dll`: `dll` (COM entry points), `activator`, `media_source`, `media_stream`, `receiver` (VMCI client thread) | works in the VM with the Windows Camera app, Teams and Google Meet |
 | `guest/app/` | `cameratunnel-guest.exe`: `setup` (install and remove), `window`, `tray`, `monitor` (looks at the state every 2 s), `state`, `text` (all wording), `launch`, `paths`, `main` | tested on the host as far as possible; the installer has never run with administrator rights |
+| `linux/` | The Ubuntu side, a CMake project of its own: `loopback` (the `v4l2loopback` camera device), `usage` (whether an app is using it, which decides when the host's camera turns on), `probe` (test program of increment 1), `tests/` | probe only; see `docs/PLAN-LINUX.md` |
+| `.github/workflows/linux.yml` | Builds and tests `linux/` on pushes to `main` and `linux-wip` that touch it; read-only, no secrets, actions pinned by commit | works |
 | `tools/vmci-spike/` | Throwaway transport test; guest side run by `scripts/run-spike-guest.cmd` | done: passed in the VM |
 | `tools/source-test/` | Harness that loads the guest DLL directly and reads it with a Source Reader | works on the host (placeholder path only) |
 | `tools/status-test/` | Asks the host program for its status from the VM; `selftest` checks both ends with no VM | self-test passes; not yet run in the VM |
 | `tools/guest-app-test/` | Developer tests of the VM app's parts against scratch folders | passes on the host |
 | `tools/host-test/` | Developer tests of the host program's setup parts: `text`, `runtimes`, `pipe`, `signed` | passes on the host |
 | `scripts/` | `build-panel.cmd` (builds the panel), `make-icons.ps1` (redraws `assets/`), `run-spike-guest.cmd` | work |
-| `docs/` | `PLAN.md`, `PLAN-UI.md` (each with a Status section), `TODO.md` (ideas not planned yet), `mockups/ui.html` | kept current |
+| `docs/` | `PLAN.md`, `PLAN-UI.md`, `PLAN-LINUX.md` (each with a Status section), `TODO.md` (ideas not planned yet), `mockups/ui.html` | kept current |
 
 New targets are added to the top-level [CMakeLists.txt](CMakeLists.txt) with `add_subdirectory` and link `cameratunnel-common`.
 
@@ -93,6 +98,7 @@ The user wants dependencies kept up to date to avoid security vulnerabilities (s
   | .NET SDK | building the panel; its runtime runs the panel | 11.0.101 | `winget list --id Microsoft.DotNet.SDK.11 --exact --upgrade-available` |
   | Windows App Runtime | running the panel | 2.7.2 | `winget list --id Microsoft.WindowsAppRuntime.2 --exact --upgrade-available`; winget can lag behind (it had 2.7.0 when 2.7.2 was out), so also look at Microsoft's Windows App SDK downloads page. An installer from there is run only after checking its Microsoft signature |
   | NuGet: `Microsoft.WindowsAppSDK.WinUI`, `Microsoft.WindowsAppSDK.Runtime` | the panel | both pinned to 2.7.2 | `dotnet list host\panel\CameraTunnel.Panel.csproj package --outdated` |
+  | GitHub actions `checkout`, `upload-artifact` | the Ubuntu build | v7.0.1, v7.0.2 | `git ls-remote --tags https://github.com/actions/checkout` (and `upload-artifact`); pin the new commit and write its version beside it |
 
 - **`winget upgrade --id ...` is not a check: it installs the update at once** (that is how the Build Tools went from 18.13.1 to 18.13.2 on 2026-12-17 without the user being asked). `winget list ... --upgrade-available` prints a row with the new version if there is one and "No installed package found" if there is none. Run `winget upgrade` only after the user has said yes.
 - The two NuGet packages are pinned to exact versions in `CameraTunnel.Panel.csproj` and locked in `packages.lock.json`; `nuget.config` allows nuget.org only. To move to a new version: change both versions together, run `dotnet restore --force-evaluate` once in `host\panel`, rebuild. The installed Windows App Runtime must be at least the package version, so update the runtime first. Move `kAppRuntimeMinimum` in [host/runtimes.h](host/runtimes.h) to the new version too: it is what the setup window and the tray check the PC for, and `kAppRuntimeDownload` beside it, the address Install downloads exactly that version from (try it: `curl -sIL`, then `host-test.exe signed <file>`). The dialog's wording names the minor version ("2.7", `host/setup_text.cpp`).
