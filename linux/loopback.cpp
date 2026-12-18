@@ -30,7 +30,7 @@ std::string Text(const __u8 (&field)[N]) {
 
 }  // namespace
 
-std::string FindLoopback(const std::string& name) {
+std::string FindLoopback(const std::string& name, std::vector<std::string>* seen) {
     std::string found;
     DIR* dev = opendir("/dev");
     if (!dev) return found;
@@ -38,12 +38,17 @@ std::string FindLoopback(const std::string& name) {
         if (strncmp(entry->d_name, "video", 5) != 0) continue;
         const std::string path = std::string("/dev/") + entry->d_name;
         const int fd = open(path.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
-        if (fd == -1) continue;
+        if (fd == -1) {
+            if (seen) seen->push_back(path + ": cannot be opened: " + strerror(errno));
+            continue;
+        }
         v4l2_capability capability{};
-        const bool ours = Ioctl(fd, VIDIOC_QUERYCAP, &capability) == 0 &&
-                          Text(capability.driver) == "v4l2 loopback" &&
-                          Text(capability.card) == name;
+        const bool answered = Ioctl(fd, VIDIOC_QUERYCAP, &capability) == 0;
         close(fd);
+        const std::string driver = Text(capability.driver);
+        const std::string card = Text(capability.card);
+        if (seen) seen->push_back(path + ": driver \"" + driver + "\", name \"" + card + "\"");
+        const bool ours = answered && driver == "v4l2 loopback" && card == name;
         if (ours) {
             found = path;
             break;

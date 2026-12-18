@@ -13,8 +13,9 @@ namespace cameratunnel {
 inline constexpr char kCameraName[] = "NVIDIA Broadcast (Host)";
 
 // The path of the v4l2loopback device with that name, or an empty string.
-// Looks at every /dev/video*; opens each for a moment.
-std::string FindLoopback(const std::string& name);
+// Looks at every /dev/video*; opens each for a moment. `seen`, if given, gets
+// one line per device saying what it is or why it could not be opened.
+std::string FindLoopback(const std::string& name, std::vector<std::string>* seen = nullptr);
 
 class Loopback {
 public:

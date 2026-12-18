@@ -19,6 +19,7 @@ sudo apt-get install -q -y v4l-utils "linux-headers-$kernel" > "$log" 2>&1 || fa
 sudo apt-get install -q -y v4l2loopback-dkms > "$log" 2>&1 || fail "v4l2loopback-dkms"
 sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="NVIDIA Broadcast (Host)" > "$log" 2>&1 || {
     sudo dmesg | tail -n 5 >> "$log"; dkms status >> "$log" 2>&1; fail "modprobe"; }
+sudo udevadm settle  # or it puts its own access rights back after the chmod below
 ls -l /dev/video* > "$log" 2>&1 || fail "no device"
 sudo chmod a+rw /dev/video*
 echo "kernel $kernel, v4l2loopback $(cat /sys/module/v4l2loopback/version)"

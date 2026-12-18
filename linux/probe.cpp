@@ -125,7 +125,9 @@ int main(int argc, char** argv) {
     std::printf("v4l2loopback    %s\n", FirstLine(module + "version").c_str());
     std::printf("exclusive_caps  %s\n", FirstLine(module + "parameters/exclusive_caps").c_str());
 
-    devicePath = FindLoopback(kCameraName);
+    std::vector<std::string> seen;
+    devicePath = FindLoopback(kCameraName, &seen);
+    for (const std::string& line : seen) std::printf("found           %s\n", line.c_str());
     if (devicePath.empty()) {
         std::printf("There is no camera device named \"%s\". Is the v4l2loopback module loaded?\n",
                     kCameraName);
