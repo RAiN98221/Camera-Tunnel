@@ -20,7 +20,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>1.2.1</Version>
+    <Version>1.2.2</Version>
     <Product>Camera Tunnel</Product>
     <AssemblyTitle>Camera Tunnel</AssemblyTitle>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>

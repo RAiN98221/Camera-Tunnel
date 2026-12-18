@@ -11,11 +11,13 @@
 //     to Microsoft's own root certificate and the signer is Microsoft
 //     Corporation. (The root alone is not enough: Microsoft also runs a signing
 //     service for other companies.)
-//   - A file is opened so that nobody can change, replace or delete it before
-//     it is checked, and stays open until its installer has ended (however
-//     long that takes), because the
-//     .NET one is started with administrator rights from a folder that the
-//     user's other programs can write to.
+//   - The .NET installer is started with administrator rights from a folder that
+//     the user's other programs can write to (no other account can). So a file is opened so that
+//     nobody can change, replace or delete it before it is checked, and stays
+//     open until its installer has ended, however long that takes. It is
+//     checked and started by where Windows says the open file really is, and
+//     only if that is the folder made for it: the path it was saved under could
+//     lead elsewhere a moment later.
 //   - .NET needs the administrator prompt, which Windows shows. The Windows App
 //     Runtime is started with the user's ordinary rights and then installs for
 //     this account.

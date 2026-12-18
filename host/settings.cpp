@@ -4,6 +4,7 @@
 #include "common/log.h"
 
 #include <windows.h>
+#include <sddl.h>
 #include <shlobj.h>
 
 namespace cameratunnel {
@@ -130,6 +131,23 @@ std::wstring InstalledExePath() {
 
 bool IsInstalledCopy() {
     return SameFile(OwnExePath(), InstalledExePath());
+}
+
+std::wstring CurrentUserSid() {
+    std::wstring sid;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return sid;
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    if (GetTokenInformation(token, TokenUser, buffer, sizeof buffer, &size)) {
+        LPWSTR text = nullptr;
+        if (ConvertSidToStringSidW(reinterpret_cast<const TOKEN_USER*>(buffer)->User.Sid, &text)) {
+            sid = text;
+            LocalFree(text);
+        }
+    }
+    CloseHandle(token);
+    return sid;
 }
 
 std::string PathForLog(const std::wstring& path) {

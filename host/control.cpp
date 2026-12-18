@@ -19,24 +19,6 @@ constexpr DWORD kMaxCommandBytes = 512;
 constexpr DWORD kIoTimeoutMs = 2000;  // a client that stalls is dropped after this
 constexpr DWORD kCreateAgainMs = 5000;  // pause before another try to create the pipe
 
-// The signed-in user's SID as text, or empty.
-std::wstring CurrentUserSid() {
-    std::wstring sid;
-    HANDLE token = nullptr;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return sid;
-    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
-    DWORD size = 0;
-    if (GetTokenInformation(token, TokenUser, buffer, sizeof buffer, &size)) {
-        LPWSTR text = nullptr;
-        if (ConvertSidToStringSidW(reinterpret_cast<const TOKEN_USER*>(buffer)->User.Sid, &text)) {
-            sid = text;
-            LocalFree(text);
-        }
-    }
-    CloseHandle(token);
-    return sid;
-}
-
 // One instance only, owned by and open to the signed-in user alone.
 //  - The access list names that user and nobody else, so other accounts on
 //    this PC cannot connect; the owner is set to the same user so a client

@@ -32,6 +32,9 @@ std::wstring OwnExePath();
 // the folder cannot be found.
 std::wstring DataDir();
 
+// The signed-in user's SID as text, or empty: for access lists.
+std::wstring CurrentUserSid();
+
 // A path as text for the log ("%s"), with the user's own folders written as
 // %LOCALAPPDATA% and %USERPROFILE%: the real ones contain the account name,
 // and logs get pasted into bug reports.

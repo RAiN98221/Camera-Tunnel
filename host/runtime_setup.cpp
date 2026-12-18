@@ -6,6 +6,7 @@
 
 #include <windows.h>
 #include <objbase.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <softpub.h>
@@ -14,6 +15,7 @@
 #include <wintrust.h>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace cameratunnel {
@@ -46,22 +48,87 @@ bool IsSuccess(int which, DWORD code) {
                           code == ERROR_PRODUCT_VERSION);  // a newer 11.0.x is there already
 }
 
-// A new folder with an unguessable name in the user's temporary files.
-std::wstring MakeFolder() {
-    PWSTR local = nullptr;
-    GUID id{};
-    wchar_t name[64] = {};
-    std::wstring folder;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) &&
-        SUCCEEDED(CoCreateGuid(&id)) && StringFromGUID2(id, name, ARRAYSIZE(name)) > 0) {
-        const std::wstring temp = std::wstring(local) + L"\\Temp";
-        CreateDirectoryW(temp.c_str(), nullptr);  // it is missing where TEMP was moved elsewhere
-        folder = temp + L"\\CameraTunnel-" + name;
-        if (!CreateDirectoryW(folder.c_str(), nullptr)) folder.clear();  // it must be a new one
-    }
-    CoTaskMemFree(local);
-    return folder;
+// Where the open file or folder really is, with no link anywhere in the path,
+// or empty. Only for a local drive: elsewhere holding a file open means little.
+std::wstring RealPath(HANDLE file) {
+    wchar_t text[MAX_PATH * 2];
+    const DWORD length = GetFinalPathNameByHandleW(file, text, ARRAYSIZE(text), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (length == 0 || length >= ARRAYSIZE(text)) return {};
+    const std::wstring path(text, length);  // \\?\C:\...
+    if (path.compare(0, 4, L"\\\\?\\") != 0 || path.size() < 8 || path[5] != L':') return {};
+    return path.substr(4);
 }
+
+// The folder the installers are downloaded to: new for each try, for this user,
+// administrators and Windows only, in Camera Tunnel's own data folder. Not among
+// the temporary files: other accounts may have been given rights there.
+//
+// A program of this user can still turn the folder into a link while it is
+// empty, and point that link elsewhere afterwards. So where the folder really
+// is gets written down at the start, and a file counts only if it really is in
+// there (InstallerPath). Once a file is held open in it, Windows neither
+// renames the folder nor makes it a link.
+class DownloadFolder {
+public:
+    DownloadFolder() {
+        const std::wstring data = DataDir();
+        const std::wstring sid = CurrentUserSid();
+        if (data.size() < 3 || sid.empty()) return;  // DataDir: "." if it is not known
+        path_ = data + L"\\runtimes";
+        Remove();  // left behind if the PC went off during the last try
+        const std::wstring access = L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + sid + L")";
+        PSECURITY_DESCRIPTOR descriptor = nullptr;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(access.c_str(), SDDL_REVISION_1, &descriptor,
+                                                                  nullptr)) {
+            return;
+        }
+        SECURITY_ATTRIBUTES attributes{sizeof attributes, descriptor, FALSE};
+        made_ = CreateDirectoryW(path_.c_str(), &attributes) != 0;  // it must be a new one
+        LocalFree(descriptor);
+        if (!made_) return;
+        handle_ = CreateFileW(path_.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                              OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        BY_HANDLE_FILE_INFORMATION info{};
+        if (handle_ != INVALID_HANDLE_VALUE && GetFileInformationByHandle(handle_, &info) &&
+            (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+            real_ = RealPath(handle_);
+        }
+    }
+    ~DownloadFolder() {
+        if (handle_ != INVALID_HANDLE_VALUE) CloseHandle(handle_);
+        if (made_ && !Remove()) {
+            Log("runtimes: the download folder %s could not be removed (error %lu)", PathForLog(path_).c_str(),
+                GetLastError());
+        }
+    }
+    DownloadFolder(const DownloadFolder&) = delete;
+    DownloadFolder& operator=(const DownloadFolder&) = delete;
+
+    bool Good() const { return !real_.empty(); }
+    std::wstring PathOf(int which) const { return path_ + L"\\" + kPackages[which].file; }
+    // The path to check and start a held file by, or empty if the file is not
+    // really in this folder.
+    std::wstring InstallerPath(int which, HANDLE held) const {
+        const std::wstring expected = real_ + L"\\" + kPackages[which].file;
+        return _wcsicmp(RealPath(held).c_str(), expected.c_str()) == 0 ? expected : std::wstring();
+    }
+
+private:
+    // The two files by name, then the folder if it is empty then. A link in its
+    // place is removed, never followed.
+    bool Remove() {
+        const DWORD attributes = GetFileAttributesW(path_.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES) return true;
+        if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+            for (int i = 0; i < 2; ++i) DeleteFileW(PathOf(i).c_str());
+        }
+        return RemoveDirectoryW(path_.c_str()) != 0;
+    }
+
+    std::wstring path_, real_;
+    bool made_ = false;
+    HANDLE handle_ = INVALID_HANDLE_VALUE;
+};
 
 // Starts an installer and waits for its end, without a limit: its file must not
 // be let go, nor a second one started, while it runs. False with the error if it did not start.
@@ -376,22 +443,30 @@ void RuntimeSetup::Run(bool dotNet, bool appRuntime, void* owner, bool checkOnly
 
     // Everything is downloaded and checked before anything is started, so a
     // failure here concerns every runtime asked for.
-    const std::wstring folder = MakeFolder();
+    std::optional<DownloadFolder> folder(std::in_place);
     Result failed = Result::None;
-    if (folder.empty()) {
+    if (!folder->Good()) {
         Log("runtimes: no folder for the download could be made");
         failed = Result::NotSaved;
     }
     for (int i = 0; i < 2 && failed == Result::None && !cancelled_; ++i) {
         if (!wanted[i]) continue;
-        paths[i] = folder + L"\\" + kPackages[i].file;
-        failed = Download(i, paths[i]);
+        failed = Download(i, folder->PathOf(i));
         if (failed != Result::None || cancelled_) break;
-        held[i] = Hold(i, paths[i]);
+        held[i] = Hold(i, folder->PathOf(i));
         std::string why;
         if (held[i] == INVALID_HANDLE_VALUE) {
             failed = Result::NotSaved;
-        } else if (!IsSignedByMicrosoft(held[i], paths[i], &why)) {
+            continue;
+        }
+        paths[i] = folder->InstallerPath(i, held[i]);
+        if (paths[i].empty()) {
+            Log("runtimes: %s: not started, because the download folder leads somewhere else now",
+                kPackages[i].name);
+            failed = Result::NotSaved;
+            continue;
+        }
+        if (!IsSignedByMicrosoft(held[i], paths[i], &why)) {
             Log("runtimes: %s: the downloaded file was deleted and not started: %s", kPackages[i].name, why.c_str());
             failed = Result::NotMicrosoft;
         } else {
@@ -430,14 +505,10 @@ void RuntimeSetup::Run(bool dotNet, bool appRuntime, void* owner, bool checkOnly
         }
     }
 
-    for (int i = 0; i < 2; ++i) {
-        if (held[i] != INVALID_HANDLE_VALUE) CloseHandle(held[i]);
-        if (!paths[i].empty()) DeleteFileW(paths[i].c_str());
+    for (const HANDLE file : held) {
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
     }
-    if (!folder.empty() && !RemoveDirectoryW(folder.c_str())) {
-        Log("runtimes: the download folder %s could not be removed (error %lu)", PathForLog(folder).c_str(),
-            GetLastError());
-    }
+    folder.reset();  // deletes the downloads
     if (com) CoUninitialize();
 
     const std::lock_guard<std::mutex> lock(mutex_);

@@ -314,7 +314,6 @@
     <b>Also signed off on 2026-12-17:</b> the additions found while planning the code, listed below the icons.
     <b>Signed off on 2026-12-18:</b> the “Get the runtimes” dialog installs the runtimes itself
     (under Host PC, below the setup window; what changes is in the first section below the icons).
-    <b>Three messages are newer and wait for sign-off:</b> they are listed in that section.
   </p>
 
   <div class="columns">
@@ -427,7 +426,7 @@
       <li><b>Microsoft's signature is checked</b> on every file before it is started. A file without it is deleted.</li>
       <li><b>Every failure is named:</b> you clicked No, the download failed, the file was not Microsoft's, or the installer reported a problem (with its code, also in the log). Install tries again, only for what is still missing.</li>
       <li><b>Microsoft's pages stay as the way out:</b> the “Open Microsoft’s page” buttons and the line saying which download to pick now appear only after a failure other than your No. Installing by hand still turns the lines green.</li>
-      <li><b>Added while building, waiting for sign-off</b> (three messages):
+      <li><b>Added while building, signed off on 2026-12-18</b> (three messages):
         <b>“Installed but not listed”</b> (Step): the installer says it went well, but Windows does not list the runtime for this account; the dialog says what to do instead of only “Missing”.
         <b>“Could not be saved”</b> (Step): the disk is full or an antivirus program blocked the file, so that this is not blamed on the internet connection.
         <b>“Another window is busy”</b> (“After a button”, setup window): Install, Update or Remove was pressed while the installed copy's dialog is installing the runtimes; nothing is changed then, and the camera keeps running.
@@ -529,7 +528,7 @@
       host: { tone: "blue", badge: "Ready", tip: "Camera Tunnel: ready, waiting for the VM",
               line: "Waiting for the VM to use the camera.", sub: "", menu: "Ready, waiting for the VM" },
       vm: { tone: "blue", tip: "Camera Tunnel (VM): ready", menu: "Ready",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.2)"],
                    ["green", "Host program", "Running"],
                    ["grey", "Camera stream", "Idle"]],
             hint: null }
@@ -540,7 +539,7 @@
               line: "Sending 1280x720 at 29 fps to the VM.", sub: "Camera delivers 1920x1080. Live for 12 min.",
               menu: "Live: 1280x720 at 29 fps" },
       vm: { tone: "green", tip: "Camera Tunnel (VM): live, 1280x720 at 29 fps", menu: "Live: 1280x720 at 29 fps",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.2)"],
                    ["green", "Host program", "Running"],
                    ["green", "Camera stream", "Live, 1280x720 at 29 fps"]],
             hint: null }
@@ -551,7 +550,7 @@
               line: "Paused. The camera is off.", sub: "Apps in the VM see a dark picture until you resume.",
               menu: "Paused" },
       vm: { tone: "amber", tip: "Camera Tunnel (VM): paused on the host", menu: "Paused on the host",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.2)"],
                    ["amber", "Host program", "Paused"],
                    ["amber", "Camera stream", "Paused on the host"]],
             hint: ["amber", "The camera is paused on the host PC. Resume it there from the Camera Tunnel icon next to the clock."] }
@@ -562,7 +561,7 @@
               line: "Cannot open “Camera (NVIDIA Broadcast)”.", sub: "Is NVIDIA Broadcast running? Retrying every second.",
               menu: "Cannot open the camera" },
       vm: { tone: "red", tip: "Camera Tunnel (VM): the host cannot open its camera", menu: "The host cannot open its camera",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.2)"],
                    ["red", "Host program", "Cannot open its camera"],
                    ["grey", "Camera stream", "Waiting for the host camera"]],
             hint: ["red", "On the host PC, check that NVIDIA Broadcast is running. The picture returns by itself."] }
@@ -571,7 +570,7 @@
       label: "Host not running",
       host: null,
       vm: { tone: "red", tip: "Camera Tunnel (VM): the host program is not running", menu: "The host program is not running",
-            rows: [["green", "Camera in this VM", "Installed (version 1.2.1)"],
+            rows: [["green", "Camera in this VM", "Installed (version 1.2.2)"],
                    ["red", "Host program", "Not running"],
                    ["grey", "Camera stream", "No connection to the host"]],
             hint: ["red", "Start Camera Tunnel on the host PC. It normally starts by itself when you sign in there."] }
@@ -768,7 +767,7 @@
     var other = view.o === "other" && !!host && !gone && !installing;   // a copy from a download or build folder runs
     var running = installed && !!host && !other;
     var first = gone ? ["red", "Installation", "Not installed"]
-              : view.h === "installed" || view.h === "justinstalled" ? ["green", "Installation", "Installed (version 1.2.1)"]
+              : view.h === "installed" || view.h === "justinstalled" ? ["green", "Installation", "Installed (version 1.2.2)"]
               : view.h === "older" ? ["amber", "Installation", "Installed (an older version)"]
               : installing ? ["grey", "Installation", "Installing…"]
               : ["red", "Installation", "Not installed"];
@@ -955,7 +954,7 @@
 
   function hostInstalledApps() {
     if (view.h === "notinstalled" || view.h === "installing") return '<div class="note">Nothing yet: the entry appears once Camera Tunnel is installed.</div>';
-    var version = view.h === "older" ? "1.1.0" : "1.2.1";
+    var version = view.h === "older" ? "1.1.0" : "1.2.2";
     return '<div class="applist"><div class="app-row">' + icon("grey", 24, "host") +
       '<div><div class="name">Camera Tunnel</div><div class="sub">' + version + "  |  Camera Tunnel  |  12/17/2026</div></div>" +
       '<div class="end">37 MB &nbsp; ⋯</div></div>' +
