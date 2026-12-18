@@ -1,28 +1,38 @@
 #!/bin/bash
 # Runs the probe against a real v4l2loopback device: an app that only looks at
 # the camera must not count as use, one that streams must, and it must end.
-# Needs the module loaded as linux.yml does it, and v4l2-ctl.
-set -euo pipefail
+# Needs the module loaded as load_loopback.sh does it, and v4l2-ctl. On a
+# failure the probe's output becomes an annotation of the run, which can be
+# read without signing in.
+set -uo pipefail
 probe="$1"
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+reader="$(mktemp)"
+trap 'rm -f "$log" "$reader"' EXIT
+
+fail() {
+    cat "$log" "$reader"
+    echo "::error title=$1::$(cat "$log" <(echo "READER:") "$reader" | tail -c 3000 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+    exit 1
+}
 
 "$probe" 14 > "$log" &
 probe_pid=$!
 sleep 2
 device="$(sed -n 's/^device  *//p' "$log")"
-[ -n "$device" ] || { cat "$log"; echo "FAIL: the probe found no device"; exit 1; }
+[ -n "$device" ] || fail "the probe found no device"
 
-echo "== listing"
-v4l2-ctl -d "$device" --info | grep -E 'Card type|Video Capture' || true
-v4l2-ctl -d "$device" --list-formats-ext
+v4l2-ctl -d "$device" --info --list-formats-ext > "$reader" 2>&1 || fail "the camera cannot be listed"
+grep -q "Video Capture" "$reader" || fail "apps do not see it as a camera"
+grep -q "NV12" "$reader" || fail "the format is not offered"
 sleep 2
-if grep -q "IN USE" "$log"; then cat "$log"; echo "FAIL: listing the camera counted as use"; exit 1; fi
+grep -q "IN USE" "$log" && fail "listing the camera counted as use"
 
-echo "== streaming"
-timeout 20 v4l2-ctl -d "$device" --stream-mmap --stream-count=90 --stream-to=/dev/null
-wait "$probe_pid"
+timeout 8 v4l2-ctl -d "$device" --stream-mmap --stream-count=90 --stream-to=/dev/null > "$reader" 2>&1 ||
+    fail "the picture cannot be read"
+wait "$probe_pid" || fail "the probe failed"
+grep -q "IN USE" "$log" || fail "streaming was not noticed"
+grep -q "AT REST" "$log" || fail "the end was not noticed"
 cat "$log"
-grep -q "IN USE" "$log" || { echo "FAIL: streaming was not noticed"; exit 1; }
-grep -q "AT REST" "$log" || { echo "FAIL: the end was not noticed"; exit 1; }
-echo "passed"
+# Not a failure: the probe's own words, for anyone reading the run.
+echo "::notice title=probe::$(tail -c 3000 "$log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
