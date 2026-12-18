@@ -109,7 +109,10 @@ bool Loopback::Open(const std::string& path, uint32_t width, uint32_t height, ui
 
 bool Loopback::MapBuffers(size_t frameBytes) {
     v4l2_requestbuffers request{};
-    request.count = 4;  // so that the one being filled is not the one an app is reading
+    // As many as the driver was loaded with (max_buffers), so that the one being
+    // filled is never the one an app is reading. Asking for fewer would make
+    // the driver use fewer for everyone, until it is loaded again.
+    request.count = 8;
     request.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
     request.memory = V4L2_MEMORY_MMAP;
     if (Ioctl(fd_, VIDIOC_REQBUFS, &request) == -1) return false;

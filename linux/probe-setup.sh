@@ -58,7 +58,9 @@ for package in "${packages[@]}"; do
         echo "$package" >> "$added"
     fi
 done
-echo "options v4l2loopback devices=1 exclusive_caps=1 card_label=\"$name\"" > "$options"
+# max_buffers: the 0.12 driver has two unless told otherwise, and then writes the
+# next picture into the one an app is still reading.
+echo "options v4l2loopback devices=1 exclusive_caps=1 max_buffers=8 card_label=\"$name\"" > "$options"
 echo v4l2loopback > "$load"
 apt-get install -q -y "${packages[@]}"
 modprobe v4l2loopback
