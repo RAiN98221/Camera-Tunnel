@@ -281,3 +281,5 @@ Installed on the host on 2026-12-17 at the user's request (1.2.0, with `--instal
 ### Follow-up: the dialog installs the runtimes (1.2.1 and 1.2.2, 2026-12-18)
 
 Asked for by the user after a second PC kept saying "Missing" although Microsoft's pages had been used. The mockup was signed off on 2026-12-18; built and checked the same day (details in [PLAN-UI.md](PLAN-UI.md)). The security review found one way to swap the checked installer before its start; fixed in 1.2.2. Open: the first real installation on a PC without the runtimes.
+
+Host 1.2.2 installed on 2026-12-18 at the user's request, over 1.2.0; the settings were kept. The VM stays on 1.2.0, which needs no update. Not seen yet: a stream from 1.2.2 to the VM.
