@@ -38,12 +38,7 @@ jobs:
       # The same package, and the same options, as in the user's VM. The kernel
       # is GitHub's own, so this says nothing about the VM's kernel.
       - name: Load v4l2loopback
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -q -y v4l2loopback-dkms v4l-utils "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
-          sudo modprobe v4l2loopback devices=1 exclusive_caps=1 card_label="NVIDIA Broadcast (Host)"
-          sudo chmod a+rw /dev/video*
-          uname -r; cat /sys/module/v4l2loopback/version
+        run: bash linux/tests/load_loopback.sh
 
       - name: Tests with a device
         run: bash linux/tests/loopback_test.sh build-linux/camera-tunnel-probe
