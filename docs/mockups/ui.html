@@ -278,6 +278,28 @@
   .win-text { margin: 0 0 4px; font-size: 13px; color: var(--text); }
   .win-text.dim { color: var(--text2); margin-top: 12px; }
 
+  /* ---------- Ubuntu (its own look, the same in both Windows themes) ---------- */
+  .ubuntu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  @media (max-width: 980px) { .ubuntu { grid-template-columns: 1fr; } }
+  .desk { border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, #5e2750, #2c001e 70%); min-height: 260px; }
+  .topbar {
+    height: 32px; background: #131313; color: #f2f2f2; display: flex; align-items: center; padding: 0 12px; gap: 12px;
+    font-size: 13px; font-weight: 600; --knock: #131313;
+  }
+  .topbar .clock { margin: 0 auto; }
+  .topbar .ind { display: grid; place-items: center; width: 28px; height: 24px; border-radius: 12px; }
+  .topbar .ind.ours { background: #3d3d3d; --knock: #3d3d3d; }
+  .gmenu {
+    width: 300px; margin: 6px 58px 18px auto; background: #303030; color: #f2f2f2; border-radius: 14px; padding: 8px 6px;
+    font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  }
+  .gmenu div { padding: 7px 14px; border-radius: 8px; }
+  .gmenu .off { color: #a8a8a8; }
+  .gmenu .say { color: #a8a8a8; padding-top: 0; font-size: 13px; }
+  .gmenu .go:hover { background: #454545; }
+  .gmenu .line { height: 1px; padding: 0; margin: 6px 12px; background: #4a4a4a; border-radius: 0; }
+  .gmenu .tick { display: inline-block; width: 18px; }
+
   /* ---------- icon sheet ---------- */
   .icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 12px; }
   .icon-card { border: 1px solid var(--stroke); border-radius: 8px; padding: 12px; }
@@ -314,6 +336,8 @@
     <b>Also signed off on 2026-12-17:</b> the additions found while planning the code, listed below the icons.
     <b>Signed off on 2026-12-18:</b> the “Get the runtimes” dialog installs the runtimes itself
     (under Host PC, below the setup window; what changes is in the first section below the icons).
+    <b>Waiting for sign-off:</b> the icon and menu in an Ubuntu VM, and what the host says when several VMs
+    use the camera (the two boxes under the columns).
   </p>
 
   <div class="columns">
@@ -405,6 +429,43 @@
       </div>
     </section>
   </div>
+
+  <section class="side wide" id="ubuntu">
+    <h2>Inside the Ubuntu VM <span class="badge tone-amber">For sign-off</span></h2>
+    <p>New on 2026-12-18. One file, <code>camera-tunnel_1.3.0_amd64.deb</code>, adds the camera and this icon. No window: the menu says everything.</p>
+    <div class="pick" style="margin-top:14px"><span>Camera used by</span><div class="seg" id="seg-users"></div></div>
+    <div class="pick"><span>Ubuntu VM is</span><div class="seg" id="seg-linux"></div></div>
+    <div class="ubuntu">
+      <div>
+        <p class="what" id="ubuntu-what"></p>
+        <div class="desk" id="ubuntu-desk"></div>
+      </div>
+      <div>
+        <ul class="plain" style="margin-top:0">
+          <li><b>Where:</b> in Ubuntu's top bar, at the right. Ubuntu shows no tooltip there, and left and right click both open the menu.</li>
+          <li><b>Same icon and colours as the Windows VM:</b> a screen with a blue, green, amber or red dot. The top bar is dark, so the outline is always light.</li>
+          <li><b>First lines:</b> what is going on, and under it what to do, if there is something to do. They cannot be clicked.</li>
+          <li><b>“Show this icon when I sign in”</b> is only about the icon.</li>
+          <li><b>“Hide this icon”</b> closes the icon only. The camera goes on working. Opening Camera Tunnel from the app list brings the icon back.</li>
+          <li><b>Install:</b> double-click the file and press Install in Ubuntu's own App Center, or one command in a terminal. Once is enough, for any number of restarts.</li>
+          <li><b>Remove:</b> in App Center, or <code>sudo apt remove camera-tunnel</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="side wide">
+    <h2>For sign-off: one host for several VMs</h2>
+    <p>Pick Live above, then change “Camera used by” in the Ubuntu box and watch the host's icon, panel and menu.</p>
+    <ul class="plain">
+      <li><b>One VM uses the camera:</b> the host says exactly what it says today.</li>
+      <li><b>Two or more:</b> the tooltip and the menu say “live, 2 VMs”, and the panel says “Sending to 2 VMs.” The host only knows numbers for its VMs, not their names, so it shows how many there are.</li>
+      <li><b>A new notification when another VM joins:</b> “Another VM is using the camera”. It is shown once each time and switched off by the same Notifications switch.</li>
+      <li><b>Pause</b> stops the camera for all VMs at once. The icon goes back to blue only when the last VM has stopped.</li>
+      <li><b>Each VM only sees its own stream:</b> the Windows VM says Ready while only the Ubuntu VM uses the camera, and the other way round.</li>
+      <li><b>Until sharing is built</b> (increment 4), the second VM sees “In use by another VM” and a dark picture. The same message stays for a fifth VM afterwards: four at a time is the limit.</li>
+    </ul>
+  </section>
 
   <section class="side wide">
     <h2>Icon design</h2>
@@ -518,6 +579,8 @@
                r: "ok",              // r: the panel's two Microsoft runtimes, ok or missing; or no panel folder
                c: "file",            // c: which copy shows the setup window
                o: "installed",       // o: which program runs, the installed one or another copy
+               w: "win",             // w: which VM uses the camera while it is live
+               l: "ok",              // l: how the camera in the Ubuntu VM is
                g: "ready",           // g: the step in the "Get the runtimes" dialog
                m: "none" };          // m: the result of a button, shown in the advice line for a while
 
@@ -695,6 +758,9 @@
     { s: "live", tone: "green", when: "When an app in the VM turns the camera on",
       title: "The VM is using the camera",
       body: function (camera) { return "An app in the VM turned the camera on. Sending “" + camera + "”."; } },
+    { s: "live", tone: "green", more: true, when: "When another VM joins (for sign-off)",
+      title: "Another VM is using the camera",
+      body: function (camera) { return "2 VMs are using the camera now. Sending “" + camera + "”."; } },
     { s: "paused", tone: "amber", when: "When the VM asks for the camera while it is paused",
       title: "The camera is paused",
       body: function () { return "The VM asked for the camera, but Camera Tunnel is paused. Apps in the VM see a dark picture until you resume."; } },
@@ -705,7 +771,7 @@
 
   function toasts() {
     return '<div class="toasts">' + TOASTS.map(function (toast) {
-      var shown = view.notify && view.s === toast.s;
+      var shown = view.notify && view.s === toast.s && !!toast.more === (toast.s === "live" && view.w === "both");
       return '<div' + (shown ? "" : ' class="dimmed"') + '><p class="toast-when">' + esc(toast.when) + "</p>" +
         '<div class="toast"><div class="toast-head">' + icon(toast.tone, 16, "host") + "<span>Camera Tunnel</span>" +
         '<span class="x">⋯ ✕</span></div>' +
@@ -973,6 +1039,50 @@
       box("Camera Tunnel could not be removed completely.<br><br>Close its panel if it is open, then use Uninstall again. Details are in the log:<br>" + esc(HOST_LOG)) + "</div>";
   }
 
+  // The Ubuntu VM's icon and menu. Its own troubles come first, then what the host says.
+  function ubuntuState() {
+    if (view.l === "nodriver") return { tone: "red", status: "The camera driver is not loaded", say: "Restart this VM. If that does not help, install Camera Tunnel again." };
+    if (view.l === "stopped") return { tone: "red", status: "The camera service is not running", say: "Sign out and in again to start it." };
+    if (view.l === "full") return { tone: "amber", status: "In use by another VM", say: "The picture starts when the other VM stops." };
+    switch (view.s) {
+      case "live": return view.w === "win" ? { tone: "blue", status: "Ready" } : { tone: "green", status: "Live: 1920x1080 at 29 fps" };
+      case "paused": return { tone: "amber", status: "Paused on the host", say: "Resume it from the icon on the host PC." };
+      case "problem": return { tone: "red", status: "The host cannot open its camera", say: "Check that NVIDIA Broadcast is running there." };
+      case "hostoff": return { tone: "red", status: "The host program is not running", say: "Start Camera Tunnel on the host PC." };
+      default: return { tone: "blue", status: "Ready" };
+    }
+  }
+
+  function ubuntuDesk() {
+    var bar = function (ours) {
+      return '<div class="topbar"><span class="clock">Dec 18  16:10</span>' + ours +
+        '<span class="ind">' + GLYPH.wifi + '</span><span class="ind">' + GLYPH.volume + "</span></div>";
+    };
+    if (view.l === "absent") return bar("");
+    var now = ubuntuState();
+    return bar('<span class="ind ours">' + icon(now.tone, 18, "vm") + "</span>") +
+      '<div class="gmenu"><div class="off">' + esc(now.status) + "</div>" +
+      (now.say ? '<div class="say">' + esc(now.say) + "</div>" : "") +
+      '<div class="line"></div><div class="go"><span class="tick">✓</span>Show this icon when I sign in</div>' +
+      '<div class="go"><span class="tick"></span>Hide this icon</div></div>';
+  }
+
+  // What the host and the Windows VM say when it matters which VM uses the camera.
+  function shared(situation) {
+    if (view.s !== "live" || view.w === "win") return situation;
+    var host = Object.assign({}, situation.host);
+    if (view.w === "both") {
+      host.tip = "Camera Tunnel: live, 2 VMs";
+      host.line = "Sending to 2 VMs.";
+      host.menu = "Live: 2 VMs";
+      return { host: host, vm: situation.vm };
+    }
+    host.tip = "Camera Tunnel: live, 1920x1080 at 29 fps";
+    host.line = "Sending 1920x1080 at 29 fps to the VM.";
+    host.menu = "Live: 1920x1080 at 29 fps";
+    return { host: host, vm: SITUATIONS.idle.vm };
+  }
+
   function iconSheet() {
     var names = { blue: "Ready (idle)", green: "Live", amber: "Paused", red: "Needs attention" };
     return ["blue", "green", "amber", "red"].map(function (tone) {
@@ -1000,7 +1110,7 @@
   var lastActive = "live";  // where Resume returns to
 
   function render() {
-    var situation = SITUATIONS[view.s];
+    var situation = shared(SITUATIONS[view.s]);
     var host = situation.host;
     var vm = situation.vm;
     document.body.setAttribute("data-theme", view.t);
@@ -1028,8 +1138,8 @@
     document.getElementById("host-toast-what").textContent = !view.notify
       ? "Notifications are switched off in the panel, so none of these appear (all greyed here)."
       : hasToast
-        ? "Three kinds. The one for this situation is highlighted. Each is shown once when it starts, not again on every retry. The Notifications switch in the panel turns all of them off."
-        : "Three kinds. None appears in this situation (all greyed here).";
+        ? "Four kinds. The one for this situation is highlighted. Each is shown once when it starts, not again on every retry. The Notifications switch in the panel turns all of them off."
+        : "Four kinds. None appears in this situation (all greyed here).";
     document.getElementById("host-toast").innerHTML = toasts();
 
     segment("seg-hostsetup", "h", Object.keys(HOST_SETUP).map(function (key) { return [key, HOST_SETUP[key].label]; }));
@@ -1064,6 +1174,13 @@
       ? menu(vm.tone, vm.menu, ["*Open Camera Tunnel", "Open the Camera app", "-", "Exit"])
       : '<div class="note">No menu: there is no icon to click.</div>';
 
+    segment("seg-users", "w", [["win", "Windows VM"], ["ubuntu", "Ubuntu VM"], ["both", "Both"]]);
+    segment("seg-linux", "l", [["ok", "Installed"], ["absent", "Not installed"], ["full", "Refused: another VM has it"], ["nodriver", "Without its driver"], ["stopped", "Without its service"]]);
+    document.getElementById("ubuntu-what").textContent = view.l === "absent"
+      ? "No icon before Camera Tunnel is installed in this VM."
+      : view.s === "live" ? "The menu, open. “Camera used by” decides which VM is live."
+      : "The menu, open. It follows the situation picked at the top of the page.";
+    document.getElementById("ubuntu-desk").innerHTML = ubuntuDesk();
     document.getElementById("icon-sheet").innerHTML = iconSheet();
     var wanted = "#" + view.s + "-" + view.t;
     if (location.hash !== wanted) {

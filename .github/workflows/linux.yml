@@ -1,0 +1,46 @@
+# Builds and tests the Ubuntu side (linux/). Nothing else is built here, and
+# nothing is published: the result is an artifact of the run.
+name: linux
+
+on:
+  push:
+    branches: [main, linux-wip]
+    paths: ["linux/**", "common/protocol.h", "common/version.h", ".github/workflows/linux.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          cmake -S linux -B build-linux -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel
+
+      - name: Keep the probe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camera-tunnel-probe
+          path: |
+            build-linux/camera-tunnel-probe
+            linux/probe-setup.sh
+          if-no-files-found: error
+          retention-days: 14
+
+      # The same package, and the same options, as in the user's VM. The kernel
+      # is GitHub's own, so this says nothing about the VM's kernel.
+      - name: Load v4l2loopback
+        run: bash linux/tests/load_loopback.sh
+
+      - name: Tests with a device
+        run: bash linux/tests/loopback_test.sh build-linux/camera-tunnel-probe
+
+      - name: Tests with Chrome
+        run: python3 linux/tests/chrome_test.py build-linux/camera-tunnel-probe

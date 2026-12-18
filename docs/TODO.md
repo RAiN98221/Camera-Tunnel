@@ -18,9 +18,9 @@ Asked for by the user on 2026-12-18. It would lift the "Camera only. No micropho
 
 ## An Ubuntu app, with one host program for every VM
 
-Asked about by the user on 2026-12-18; no go-ahead for code yet. The host program stays one program for all VMs. Target: Ubuntu 24.04 under VMware Workstation.
+**Planned and approved on 2026-12-18: see [PLAN-LINUX.md](PLAN-LINUX.md), which replaces this list.** The host program stays one program for all VMs. Target: Ubuntu 24.04 under VMware Workstation.
 
-- [ ] **First check, no code:** the one-line status question from the Ubuntu VM (Python, `AF_VSOCK`, host CID 2, port 47001), to see that a Linux guest reaches the host program.
+- [x] **First check, no code (passed 2026-12-18):** the one-line status question from the Ubuntu VM (Python, `AF_VSOCK`, host CID 2, port 47001), to see that a Linux guest reaches the host program.
 - [ ] The Linux app: receives the frames and writes them to a `v4l2loopback` device (a driver from Ubuntu's own packages, so "nothing else installed" would apply to Windows VMs only). The real camera must be on only while an app in the VM has the camera open; how to notice that is the first thing to settle in the plan.
 - [ ] Installer (`.deb`) and tray icon. Mockup first.
 - [ ] **Several VMs at once** (user, 2026-12-18: better, but optional; one VM at a time is acceptable if it does not work out). Planned as the last increment, in the host program, so that everything before it is useful without it:
