@@ -29,3 +29,5 @@ target_include_directories(camera-tunnel-parts PUBLIC "${CMAKE_SOURCE_DIR}/..")
 # Increment 1: shows a test picture and prints what it notices.
 add_executable(camera-tunnel-probe probe.cpp)
 target_link_libraries(camera-tunnel-probe PRIVATE camera-tunnel-parts)
+
+add_executable(held-frame-test tests/held_frame_test.cpp)

@@ -26,7 +26,7 @@ wait $! 2> /dev/null
 "$probe" 1 > "$log" || fail "the start after a crash failed"
 "$probe" 1 > "$log" || fail "the start after an ordinary end failed"
 
-"$probe" 13 > "$log" &
+"$probe" 15 > "$log" &
 probe_pid=$!
 sleep 2
 device="$(sed -n 's/^device  *//p' "$log")"
@@ -37,6 +37,9 @@ grep -q "Video Capture" "$reader" || fail "apps do not see it as a camera"
 grep -q "NV12" "$reader" || fail "the format is not offered"
 sleep 2
 grep -q "IN USE" "$log" && fail "listing the camera counted as use"
+
+"$(dirname "$probe")/held-frame-test" "$device" > "$reader" 2>&1 || fail "a picture changed while an app was reading it"
+cat "$reader"
 
 # The second reader asks for two buffers only, which changes how the driver
 # numbers them (see Loopback::Write).
