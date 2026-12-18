@@ -8,7 +8,8 @@ set -uo pipefail
 probe="$1"
 log="$(mktemp)"
 reader="$(mktemp)"
-trap 'rm -f "$log" "$reader"' EXIT
+frames="$(mktemp)"
+trap 'rm -f "$log" "$reader" "$frames"' EXIT
 
 fail() {
     cat "$log" "$reader"
@@ -25,7 +26,7 @@ wait $! 2> /dev/null
 "$probe" 1 > "$log" || fail "the start after a crash failed"
 "$probe" 1 > "$log" || fail "the start after an ordinary end failed"
 
-"$probe" 9 > "$log" &
+"$probe" 13 > "$log" &
 probe_pid=$!
 sleep 2
 device="$(sed -n 's/^device  *//p' "$log")"
@@ -37,8 +38,14 @@ grep -q "NV12" "$reader" || fail "the format is not offered"
 sleep 2
 grep -q "IN USE" "$log" && fail "listing the camera counted as use"
 
-timeout 8 v4l2-ctl -d "$device" --stream-mmap --stream-count=90 --stream-to=/dev/null > "$reader" 2>&1 ||
-    fail "the picture cannot be read"
+# The second reader asks for two buffers only, which changes how the driver
+# numbers them (see Loopback::Write).
+for buffers in 4 2; do
+    timeout 8 v4l2-ctl -d "$device" --stream-mmap="$buffers" --stream-count=90 --stream-to="$frames" > "$reader" 2>&1 ||
+        fail "the picture cannot be read"
+    python3 "$(dirname "$0")/check_frames.py" "$frames" > "$reader" || fail "bad frames with $buffers buffers"
+    cat "$reader"
+done
 wait "$probe_pid" || fail "the probe failed"
 grep -q "IN USE" "$log" || fail "streaming was not noticed"
 grep -q "AT REST" "$log" || fail "the end was not noticed"

@@ -1,5 +1,6 @@
 #include "linux/loopback.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 
@@ -125,7 +126,7 @@ bool Loopback::MapBuffers(size_t frameBytes) {
         void* start = mmap(nullptr, buffer.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd_,
                            static_cast<off_t>(buffer.m.offset));
         if (start == MAP_FAILED) return false;
-        buffers_.push_back({start, buffer.length});
+        buffers_.push_back({start, buffer.length, buffer.m.offset});
     }
     if (buffers_.empty()) errno = ENOBUFS;
     return !buffers_.empty();
@@ -135,7 +136,7 @@ bool Loopback::MapBuffers(size_t frameBytes) {
 void Loopback::Close() {
     for (const Buffer& buffer : buffers_) munmap(buffer.start, buffer.size);
     buffers_.clear();
-    filled_ = 0;
+    shown_ = 0;
     if (fd_ != -1) close(fd_);
     fd_ = -1;
 }
@@ -148,21 +149,35 @@ bool Loopback::Write(const std::vector<uint8_t>& frame) {
     v4l2_buffer buffer{};
     buffer.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
     buffer.memory = V4L2_MEMORY_MMAP;
-    if (filled_ < buffers_.size()) {
-        buffer.index = filled_;
-    } else if (Ioctl(fd_, VIDIOC_DQBUF, &buffer) == -1) {  // gives back the oldest one
-        return failed();
-    }
-    if (buffer.index >= buffers_.size() || frame.size() > buffers_[buffer.index].size) {
+    // Take one back first, once all have been given away. The 0.12 driver
+    // answers with the newest, which an app may be reading at this moment, so
+    // its answer is not used: the buffers simply take turns. With a driver
+    // that answers with the oldest that is the same one.
+    if (shown_ >= buffers_.size() && Ioctl(fd_, VIDIOC_DQBUF, &buffer) == -1) return failed();
+    const uint32_t turn = static_cast<uint32_t>(shown_ % buffers_.size());
+    // Which memory belongs to that number can change: in the 0.12 driver an
+    // app that asks for fewer buffers makes several numbers share one.
+    buffer = {};
+    buffer.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+    buffer.memory = V4L2_MEMORY_MMAP;
+    buffer.index = turn;
+    if (Ioctl(fd_, VIDIOC_QUERYBUF, &buffer) == -1) return failed();
+    const auto mapped = std::find_if(buffers_.begin(), buffers_.end(), [&](const Buffer& one) {
+        return one.offset == buffer.m.offset;
+    });
+    if (mapped == buffers_.end() || frame.size() > mapped->size) {
         errno = ENOBUFS;
         return failed();
     }
-    memcpy(buffers_[buffer.index].start, frame.data(), frame.size());
+    memcpy(mapped->start, frame.data(), frame.size());
+    buffer = {};
+    buffer.type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+    buffer.memory = V4L2_MEMORY_MMAP;
+    buffer.index = turn;
     buffer.bytesused = static_cast<uint32_t>(frame.size());
-    buffer.field = V4L2_FIELD_NONE;
-    buffer.timestamp = {};  // the driver puts its own
+    buffer.field = V4L2_FIELD_NONE;  // no time given: the driver puts its own
     if (Ioctl(fd_, VIDIOC_QBUF, &buffer) == -1) return failed();
-    if (filled_ < buffers_.size()) ++filled_;
+    ++shown_;
     return true;
 }
 

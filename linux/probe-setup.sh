@@ -7,40 +7,68 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Please start it with sudo."; exit 1; }
 
+name="NVIDIA Broadcast (Host)"
 options=/etc/modprobe.d/camera-tunnel.conf
 load=/etc/modules-load.d/camera-tunnel.conf
+added=/var/lib/camera-tunnel-probe.packages  # what this script installed, and so may remove
 kernel="$(uname -r)"
 export DEBIAN_FRONTEND=noninteractive
 
 if [ "${1:-}" = remove ]; then
-    modprobe -r v4l2loopback || { echo "The camera is in use. Close the probe and Chrome, then try again."; exit 1; }
-    rm -f "$options" "$load"
-    apt-get remove -y v4l2loopback-dkms "linux-modules-v4l2loopback-$kernel" 2> /dev/null ||
-        apt-get remove -y v4l2loopback-dkms
+    [ -e "$options" ] || { echo "Nothing to remove: this script has not set up a camera here."; exit 0; }
+    if [ -e /sys/module/v4l2loopback ] && ! modprobe -r v4l2loopback; then
+        echo "The camera is in use. Close the probe and Chrome, then try again."
+        exit 1
+    fi
+    [ ! -s "$added" ] || xargs apt-get remove -q -y < "$added"
+    rm -f "$options" "$load" "$added"
     echo "Removed."
     exit 0
 fi
 
-if grep -qsr v4l2loopback /etc/modprobe.d /etc/modules-load.d --exclude=camera-tunnel.conf; then
-    echo "Another program has already set up v4l2loopback here; nothing was changed:"
-    grep -sr v4l2loopback /etc/modprobe.d /etc/modules-load.d --exclude=camera-tunnel.conf
-    exit 1
+if [ ! -e "$options" ]; then
+    if [ -e /sys/module/v4l2loopback ] ||
+       grep -qsr v4l2loopback /etc/modprobe.d /etc/modules-load.d /etc/modules; then
+        echo "Another program already uses v4l2loopback in this VM. Nothing was changed."
+        exit 1
+    fi
 fi
 
 apt-get update -q
-# Ubuntu's ready-built driver if there is one for exactly this kernel, or else
-# the package that builds it here.
-if apt-cache show "linux-modules-v4l2loopback-$kernel" > /dev/null 2>&1; then
-    apt-get install -q -y "linux-modules-v4l2loopback-$kernel"
-else
-    apt-get install -q -y "linux-headers-$kernel" v4l2loopback-dkms
-fi
+depends_on_this_kernel() { apt-cache depends "$1" 2> /dev/null | grep -qF -- "-$kernel"; }
+flavour="generic-hwe-$(. /etc/os-release && echo "$VERSION_ID")"
 
-echo 'options v4l2loopback devices=1 exclusive_caps=1 card_label="NVIDIA Broadcast (Host)"' > "$options"
+# The packages without a kernel version in their name, so that the next kernel
+# gets its driver too: Ubuntu's ready-built one if it fits the running kernel,
+# or else the one that is built here.
+if depends_on_this_kernel "linux-modules-v4l2loopback-$flavour"; then
+    packages=("linux-modules-v4l2loopback-$flavour")
+else
+    if mokutil --sb-state 2> /dev/null | grep -q enabled; then
+        echo "This VM uses Secure Boot, and Ubuntu has no ready-built driver for kernel $kernel."
+        echo "Nothing was changed."
+        exit 1
+    fi
+    headers="linux-headers-$kernel"
+    if depends_on_this_kernel "linux-headers-$flavour"; then headers="linux-headers-$flavour"; fi
+    packages=("$headers" v4l2loopback-dkms)
+fi
+for package in "${packages[@]}"; do
+    if ! dpkg-query -W -f '${Status}' "$package" 2> /dev/null | grep -q "install ok installed"; then
+        echo "$package" >> "$added"
+    fi
+done
+echo "options v4l2loopback devices=1 exclusive_caps=1 card_label=\"$name\"" > "$options"
 echo v4l2loopback > "$load"
+apt-get install -q -y "${packages[@]}"
 modprobe v4l2loopback
 udevadm settle
+
 echo
-echo "Driver: $(modinfo -F filename v4l2loopback)"
-ls -l /dev/video*
+echo "Packages: ${packages[*]}"
+echo "Driver:   $(modinfo -F filename v4l2loopback)"
+if ! grep -qxF "$name" /sys/class/video4linux/*/name; then
+    echo "FAILED: the driver is loaded, but there is no camera named \"$name\"."
+    exit 1
+fi
 echo "Done. Now start ./camera-tunnel-probe without sudo."

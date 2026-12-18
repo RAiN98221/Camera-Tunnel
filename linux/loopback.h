@@ -46,6 +46,7 @@ private:
     struct Buffer {
         void* start;
         size_t size;
+        uint32_t offset;  // how the driver names it
     };
 
     bool Fail(const char* what);
@@ -53,7 +54,7 @@ private:
 
     int fd_ = -1;
     std::vector<Buffer> buffers_;  // the driver's, mapped into this process
-    uint32_t filled_ = 0;          // how many of them have been used at least once
+    uint64_t shown_ = 0;           // frames so far
     std::string error_;
 };
 
