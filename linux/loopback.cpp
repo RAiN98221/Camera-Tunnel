@@ -154,7 +154,7 @@ bool Loopback::Write(const std::vector<uint8_t>& frame) {
     // its answer is not used: the buffers simply take turns. With a driver
     // that answers with the oldest that is the same one.
     if (shown_ >= buffers_.size() && Ioctl(fd_, VIDIOC_DQBUF, &buffer) == -1) return failed();
-    const uint32_t turn = shown_ < buffers_.size() ? static_cast<uint32_t>(shown_) : buffer.index;
+    const uint32_t turn = static_cast<uint32_t>(shown_ % buffers_.size());
     // Which memory belongs to that number can change: in the 0.12 driver an
     // app that asks for fewer buffers makes several numbers share one.
     buffer = {};
