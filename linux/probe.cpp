@@ -19,7 +19,6 @@
 #include <vector>
 
 #include <dirent.h>
-#include <linux/videodev2.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -30,7 +29,6 @@ namespace {
 constexpr uint32_t kWidth = 1920;
 constexpr uint32_t kHeight = 1080;
 constexpr uint32_t kFps = 30;
-constexpr int64_t kSettleMs = 500;
 
 volatile std::sig_atomic_t stopped = 0;
 int64_t startedMs = 0;
@@ -76,16 +74,6 @@ std::string Holders(const std::string& device) {
     return all.empty() ? "(cannot see who)" : all;
 }
 
-std::string devicePath;
-int noticed = 0;
-
-void News(const char* what, int64_t) {
-    ++noticed;
-    // Closing comes after the fact: nobody is left to name.
-    const bool naming = std::strcmp(what, "opened") == 0;
-    Say(std::string("  ") + what + (naming ? " by " + Holders(devicePath) : ""));
-}
-
 // A slow colour gradient with a white bar that moves across once in two seconds.
 void Draw(std::vector<uint8_t>& frame, uint64_t number) {
     const uint32_t bar = static_cast<uint32_t>(number * 32 % kWidth);
@@ -126,7 +114,7 @@ int main(int argc, char** argv) {
     std::printf("exclusive_caps  %s\n", FirstLine(module + "parameters/exclusive_caps").c_str());
 
     std::vector<std::string> seen;
-    devicePath = FindLoopback(kCameraName, &seen);
+    const std::string devicePath = FindLoopback(kCameraName, &seen);
     for (const std::string& line : seen) std::printf("found           %s\n", line.c_str());
     if (devicePath.empty()) {
         std::printf("There is no camera device named \"%s\". Is the v4l2loopback module loaded?\n",
@@ -148,35 +136,32 @@ int main(int argc, char** argv) {
     }
     std::printf("format          %ux%u NV12 accepted\n", kWidth, kHeight);
 
-    UsageWatcher watcher(kSettleMs);
-    watcher.onNews = News;
-    const UsageWatcher::Method method = watcher.Start(camera.fd(), devicePath);
-    std::printf("notices use by  %s\n\n",
-                method == UsageWatcher::Method::DriverEvent
-                    ? watcher.eventType() == V4L2_EVENT_PRIVATE_START
-                          ? "the driver's own event (Ubuntu's number)"
-                          : "the driver's own event (upstream's number)"
-                : method == UsageWatcher::Method::OpenAndClose ? "opens and closes"
-                                                               : "NOTHING: neither way works");
+    UsageWatcher watcher;
+    if (!watcher.Start(camera.fd())) {
+        std::printf("FAILED: this version of the driver does not say when an app uses the camera\n");
+        return 1;
+    }
+    std::printf("notices use by  the driver's event 0x%08x\n\n", watcher.eventType());
     Say("ready; the camera is at rest. Ctrl+C ends the test");
 
-    bool inUse = false;
+    uint32_t apps = 0;
     uint64_t frames = 0;
     int uses = 0;
     int64_t sinceMs = 0;
     int64_t nextFrameMs = 0;
     while (!stopped && (seconds == 0 || NowMs() - startedMs < seconds * 1000LL)) {
         const int64_t now = NowMs();
-        const int wait = inUse ? static_cast<int>(std::max<int64_t>(0, nextFrameMs - now)) : 1000;
-        const bool uses_it = watcher.Wait(wait);
-        if (uses_it != inUse) {
-            inUse = uses_it;
-            if (inUse) {
+        const int wait = apps ? static_cast<int>(std::max<int64_t>(0, nextFrameMs - now)) : 1000;
+        const uint32_t before = apps;
+        apps = watcher.Wait(wait);
+        if (apps != before) {
+            Say("  apps streaming: " + std::to_string(apps));
+            if (apps && !before) {
                 ++uses;
                 frames = 0;
                 sinceMs = nextFrameMs = NowMs();
                 Say("IN USE by " + Holders(devicePath) + ": the host camera would turn on now");
-            } else {
+            } else if (!apps) {
                 const int64_t lasted = std::max<int64_t>(1, NowMs() - sinceMs);
                 Say("AT REST: the host camera would turn off now (" + std::to_string(frames) +
                     " frames in " + std::to_string(lasted / 1000) + " s)");
@@ -184,7 +169,7 @@ int main(int argc, char** argv) {
                 camera.Write(frame);  // so that the next app does not start with an old picture
             }
         }
-        if (inUse && NowMs() >= nextFrameMs) {
+        if (apps && NowMs() >= nextFrameMs) {
             Draw(frame, frames);
             if (!camera.Write(frame)) {
                 Say("FAILED: " + camera.error());
@@ -195,7 +180,6 @@ int main(int argc, char** argv) {
             if (NowMs() - nextFrameMs > 1000) nextFrameMs = NowMs();  // fell behind: do not catch up
         }
     }
-    Say("ended: in use " + std::to_string(uses) + " time(s), " + std::to_string(noticed) +
-        " opens, closes or events noticed");
+    Say("ended: in use " + std::to_string(uses) + " time(s)");
     return 0;
 }

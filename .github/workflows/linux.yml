@@ -24,9 +24,6 @@ jobs:
           cmake -S linux -B build-linux -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel
 
-      - name: Tests without a device
-        run: ctest --test-dir build-linux --output-on-failure
-
       - name: Keep the probe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

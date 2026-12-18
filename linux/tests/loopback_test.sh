@@ -16,7 +16,16 @@ fail() {
     exit 1
 }
 
-"$probe" 14 > "$log" &
+# One that is killed outright, like a crash, and one that ends by itself must
+# both leave the device usable for the next.
+"$probe" 10 > "$log" &
+sleep 1
+kill -9 $! || fail "the first start failed"
+wait $! 2> /dev/null
+"$probe" 1 > "$log" || fail "the start after a crash failed"
+"$probe" 1 > "$log" || fail "the start after an ordinary end failed"
+
+"$probe" 9 > "$log" &
 probe_pid=$!
 sleep 2
 device="$(sed -n 's/^device  *//p' "$log")"

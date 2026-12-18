@@ -1,5 +1,10 @@
 // The camera that apps in the Ubuntu VM see: a v4l2loopback device. Whatever
-// is written to it comes out at the other end as a camera picture.
+// is put into it comes out at the other end as a camera picture.
+//
+// Frames go in through mapped buffers (REQBUFS, STREAMON, QBUF), never through
+// write(). With write() the 0.12 driver does not notice that the writer has
+// gone: with exclusive_caps it then never takes another one until the module
+// is loaded again (seen on 2026-12-18: the second start was refused).
 #pragma once
 
 #include <cstdint>
@@ -31,16 +36,24 @@ public:
     bool Open(const std::string& path, uint32_t width, uint32_t height, uint32_t fps);
     void Close();
 
-    // Writes one whole frame, sized for the format. Does not wait for a reader.
+    // Shows one whole frame, sized for the format. Does not wait for a reader.
     bool Write(const std::vector<uint8_t>& frame);
 
     int fd() const { return fd_; }
     const std::string& error() const { return error_; }
 
 private:
+    struct Buffer {
+        void* start;
+        size_t size;
+    };
+
     bool Fail(const char* what);
+    bool MapBuffers(size_t frameBytes);
 
     int fd_ = -1;
+    std::vector<Buffer> buffers_;  // the driver's, mapped into this process
+    uint32_t filled_ = 0;          // how many of them have been used at least once
     std::string error_;
 };
 

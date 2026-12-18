@@ -2,7 +2,9 @@
 # MSVC on Windows only. Built and tested by .github/workflows/linux.yml.
 #
 #   cmake -S linux -B build-linux -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build-linux && ctest --test-dir build-linux
+#   cmake --build build-linux
+#
+# The tests need a v4l2loopback device: see linux.yml.
 cmake_minimum_required(VERSION 3.25)
 
 project(CameraTunnelLinux LANGUAGES CXX)
@@ -27,8 +29,3 @@ target_include_directories(camera-tunnel-parts PUBLIC "${CMAKE_SOURCE_DIR}/..")
 # Increment 1: shows a test picture and prints what it notices.
 add_executable(camera-tunnel-probe probe.cpp)
 target_link_libraries(camera-tunnel-probe PRIVATE camera-tunnel-parts)
-
-enable_testing()
-add_executable(usage-test tests/usage_test.cpp)
-target_link_libraries(usage-test PRIVATE camera-tunnel-parts)
-add_test(NAME usage COMMAND usage-test)
